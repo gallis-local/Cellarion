@@ -42,6 +42,8 @@
  * …and, when a CT Location's bin codes follow a consistent pattern, the rack
  * fields above are auto-derived per bottle (see applyCtRackAutoMap +
  * binCodeParser.js). The freeform `location` string is always kept as well.
+ * Ma Cave à Vins imports emit `photoRef` (a reference to the photo link kept
+ * in the browser, utils/importPhotoLinks) and `nonWineHint` for a spirit.
  */
 
 import { normalizeBottleSize } from '../config/bottleSizes';
@@ -53,6 +55,7 @@ import { parseCSV, throwIfHtmlErrorPage, detectDelimiter } from './importCsv';
 import { splitClassificationFromName } from './importNames';
 import { parseCombinedRackLocation } from './importRacks';
 import { detectOenoExportBoundary, parseOenoExport } from './importOeno';
+import { detectMaCaveFile, makeMaCaveMapper, maCaveWarnings } from './importMaCave';
 import {
   CT_TABLE_MAPPERS, detectCellarTrackerTable, mapCellarTrackerRow, applyCtRackAutoMap,
 } from './importCellarTracker';
@@ -62,6 +65,7 @@ export {
   parsePlocFiles,
 } from './importPloc';
 export { detectOenoExportBoundary, parseOenoExport } from './importOeno';
+export { detectMaCaveFile, makeMaCaveMapper, maCaveWarnings, resumedImportWarnings } from './importMaCave';
 export {
   parseCombinedRackLocation, suggestRackDimensions, summariseRacks, getDefaultRackConfig,
   getDefaultAnchor,
@@ -78,7 +82,7 @@ export {
 
 /**
  * Detect the source format from CSV headers.
- * Returns: 'cellarion' | 'vivino' | 'cellartracker' | 'oeno-export' | 'generic'
+ * Returns: 'cellarion' | 'macave' | 'vivino' | 'cellartracker' | 'oeno-export' | 'generic'
  *
  * Note: real Oeno-by-Vintec exports use a two-section CSV (cabinet defs +
  * bottles) detected by `detectOenoExport` against the raw text, not by
@@ -91,6 +95,9 @@ export function detectFormat(headers) {
 
   // Cellarion's own CSV export uses camelCase headers
   if (raw.has('wineName') && raw.has('producer') && raw.has('vintage')) return 'cellarion';
+
+  // Ma Cave à Vins: its column names follow the app's language
+  if (detectMaCaveFile(headers)) return 'macave';
 
   // Vivino export headers
   if (h.has('wine name') || h.has('winery')) return 'vivino';
@@ -383,6 +390,8 @@ export function parseJSON(text) {
  *       imported ON ORDER (onOrder: true), kept out of the cellar until arrival
  *     { code: 'no-identity-skipped', count }         \u2014 rows with neither a
  *       wine name nor a producer skipped (e.g. failed Vivino scans)
+ *     Ma Cave à Vins files add their own notices: utils/importMaCave
+ *       maCaveWarnings (consumed counts, wines with none left, the photo box).
  * @throws Error with code 'ct-error-page' for HTML error pages, or
  *   'ct-availability' for CT's Availability statistics table.
  */
@@ -433,6 +442,8 @@ export function parseAndMap(text, forceFormat, opts = {}) {
 
   const mapper = format === 'cellarion'
     ? mapCellarionRow
+    : format === 'macave'
+      ? makeMaCaveMapper(rows)
     : format === 'vivino'
       ? mapVivinoRow
     : format === 'cellartracker'
@@ -515,7 +526,7 @@ export function parseAndMap(text, forceFormat, opts = {}) {
     }
   }
 
-  const warnings = [];
+  const warnings = format === 'macave' ? maCaveWarnings(rows, items) : [];
   // CellarTracker's browser export defaults to "Only wines on this page" =
   // 25 rows. A file with EXACTLY 25 data rows is very likely truncated.
   if (format === 'cellartracker' && rows.length === 25) {
@@ -540,8 +551,9 @@ export function parseAndMap(text, forceFormat, opts = {}) {
   // as numbers. Said out loud instead of importing every bottle without its
   // price in silence.
   if (items.length > 0 && !items.some((it) => it.price != null)) {
-    // "0" is how CellarTracker writes "no price entered" — not a price left unread.
-    const filled = (v) => { const s = v == null ? '' : String(v).trim(); return s !== '' && parseLocaleNumber(s) !== 0; };
+    // "0" is how CellarTracker writes "no price entered", and "-" how other
+    // apps write an empty cell: neither is a price left unread.
+    const filled = (v) => { const s = v == null ? '' : String(v).trim(); return s !== '' && !/^[-\u2013\u2014]+$/.test(s) && parseLocaleNumber(s) !== 0; };
     const priceColumn = headers.find((h) => looksLikePriceHeader(h) && rows.some((r) => filled(r[h])));
     if (priceColumn) warnings.push({ code: 'price-not-read', column: String(priceColumn).trim() });
   }

@@ -34,6 +34,8 @@ const MIN_CELL = 170;
 const CELL_STEP = 6;
 // Far beyond what the largest box asks for; it only bounds the search.
 const MAX_CELL = 3000;
+// The most a wall may hold (backend utils/wallGeometry.js WALL_MAX_SLOTS).
+export const WALL_MAX_SLOTS = 10000;
 
 const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const isPile = (kind) => Object.prototype.hasOwnProperty.call(PILE_SECTIONS, kind);
@@ -79,6 +81,54 @@ function columnLetters(column) {
 /** A box's name on the wall: its column as a letter and its row as a number, "B2". */
 export function boxLabel(box) {
   return `${columnLetters(box.x)}${box.y + 1}`;
+}
+
+// The piles of a box in the contract's order, as someone at the wall would
+// point at them. An open bin is one pile and needs no word.
+export const SECTION_NAMES = {
+  x: ['top', 'left', 'right', 'bottom'],
+  slash: ['upper', 'lower'],
+  backslash: ['upper', 'lower'],
+  bin: [null],
+};
+
+/**
+ * Where a position of a wall is: the box ("B2"), and in it either the pile
+ * and the bottle's count from the bottom of that pile, or the row and the
+ * bottle's place in the row. { box, kind, section, slot, row, col }, or null
+ * for a position the wall does not have. Mirrors backend wallGeometry
+ * wallPlace, which the server sends as `wall` with a bottle's slot; this one
+ * serves the screens that hold the rack itself (utils/slotLabel.js has the
+ * words).
+ */
+export function wallPlace(rows, cols, typeConfig, position) {
+  if (!Number.isInteger(position) || position < 1) return null;
+  let start = 0;
+  for (const box of wallBoxes(rows, cols, typeConfig)) {
+    const capacity = boxCapacity(box);
+    if (position <= start + capacity) {
+      const index = position - start - 1;
+      if (isPile(box.kind)) {
+        return {
+          box: boxLabel(box), kind: box.kind,
+          section: SECTION_NAMES[box.kind][Math.floor(index / box.perSection)], slot: (index % box.perSection) + 1,
+          row: null, col: null,
+        };
+      }
+      return {
+        box: boxLabel(box), kind: box.kind, section: null, slot: null,
+        row: Math.floor(index / box.cols) + 1, col: (index % box.cols) + 1,
+      };
+    }
+    start += capacity;
+  }
+  return null;
+}
+
+/** That place for a rack as a page holds it: null unless the rack is a wall. */
+export function slotPlace(rack, position) {
+  if (!rack || rack.isModular || rack.type !== 'wall') return null;
+  return wallPlace(rack.rows, rack.cols, rack.typeConfig, position);
 }
 
 // ── Piles ───────────────────────────────────────────────────────────────────
@@ -183,6 +233,8 @@ const onStep = (v) => Math.ceil(v / CELL_STEP) * CELL_STEP;
 // The smallest cell at which this box holds what it says.
 const needCache = new Map();
 function needCell(box) {
+  // A box that states no valid size holds nothing and asks for no room.
+  if (boxCapacity(box) === 0) return onStep(MIN_CELL);
   if (isPile(box.kind)) {
     const key = `${box.kind}:${box.w}:${box.h}:${box.perSection}`;
     let need = needCache.get(key);
@@ -239,6 +291,8 @@ export const boxKey = (box, index) => String(box._id ?? box.key ?? `box-${index}
 // Slot centres of a box drawn at cell size `cell`, from its own top-left
 // corner, in the contract's order.
 function boxSlots(box, cell) {
+  // As the count has it (boxCapacity): no slot is drawn that has no position.
+  if (boxCapacity(box) === 0) return [];
   const w = box.w * cell, h = box.h * cell;
   if (isPile(box.kind)) {
     return pilesFor(box.kind, w, h).flatMap((p) => {
@@ -350,6 +404,7 @@ export function wallLayout(rows, cols, typeConfig) {
     viewBox: { width: originX + safeCols * cell + MARGIN, height: originY + safeRows * cell + MARGIN },
     slots,
     // `origin` is the top-left corner of cell A1, past the letters and numbers.
-    wall: { cell, origin: { x: originX, y: originY }, boxes: drawn, emptyCells, axes },
+    // `size` is the cells alone, without the gutter and the margin around them.
+    wall: { cell, origin: { x: originX, y: originY }, size: { width: safeCols * cell, height: safeRows * cell }, boxes: drawn, emptyCells, axes },
   };
 }

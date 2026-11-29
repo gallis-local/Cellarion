@@ -14,7 +14,10 @@
 import { describe, test, expect } from 'vitest';
 import backendWall from '../../../backend/src/utils/wallGeometry.js';
 import caseFile from '../../../backend/src/utils/wallGeometry.cases.json';
-import { wallLayout, wallTotalSlots, wallBoxes, boxCapacity, boxLabel, BOX_KINDS, PILE_SECTIONS } from './wallLayout';
+import {
+  wallLayout, wallTotalSlots, wallBoxes, boxCapacity, boxLabel, wallPlace, slotPlace, BOX_KINDS, PILE_SECTIONS, SECTION_NAMES,
+  WALL_MAX_SLOTS,
+} from './wallLayout';
 import { computeLayout, getTotalSlots, SLOT_RADIUS, CELL_SIZE, minSlotDistance } from './rackLayouts';
 
 const { cases } = caseFile;
@@ -54,6 +57,22 @@ describe('the drawing counts a wall as the server does', () => {
       expect(wallBoxes(w.rows, w.cols, config).map(boxLabel)).toEqual(backendWall.wallBoxes(w.rows, w.cols, config).map(backendWall.boxLabel));
       for (const b of w.boxes) expect(boxCapacity(b)).toBe(backendWall.boxCapacity(b));
     }
+  });
+
+  test('a position is told as the same box and spot on both sides, for every slot of every case', () => {
+    expect(SECTION_NAMES).toEqual(backendWall.SECTION_NAMES);
+    for (const c of [...cases, everyKind(7)]) {
+      const config = { boxes: c.boxes };
+      const total = wallTotalSlots(c.rows, c.cols, config);
+      for (let position = 0; position <= total + 1; position++) {
+        expect(wallPlace(c.rows, c.cols, config, position)).toEqual(backendWall.wallPlace(c.rows, c.cols, config, position));
+      }
+    }
+    const w = everyKind(7);
+    const rack = { type: 'wall', rows: w.rows, cols: w.cols, typeConfig: { boxes: w.boxes } };
+    expect(slotPlace(rack, 8)).toEqual({ box: 'A1', kind: 'x', section: 'left', slot: 1, row: null, col: null });
+    expect(slotPlace({ ...rack, type: 'grid' }, 8)).toBeNull();
+    expect(slotPlace(null, 8)).toBeNull();
   });
 
   test('the layout engine every rack view calls knows the wall', () => {
@@ -205,5 +224,33 @@ describe('where the slots of a wall are drawn', () => {
     // utils/wallLayout.js keeps its own copy of these two numbers.
     expect(SLOT_RADIUS).toBe(20);
     expect(CELL_SIZE).toBe(48);
+  });
+});
+
+describe('a box that states no valid size', () => {
+  // The server counts such a box as holding nothing. Drawn all the same, its
+  // slots would take the numbers of the boxes after it, and every bottle
+  // there would be shown in the wrong place.
+  const good = { x: 1, y: 0, w: 1, h: 1, kind: 'bin', perSection: 5 };
+  test.each([
+    ['an X with no size', { x: 0, y: 0, w: 1, h: 1, kind: 'x' }],
+    ['a size given as text', { x: 0, y: 0, w: 1, h: 1, kind: 'x', perSection: '6' }],
+    ['a pile past the limit', { x: 0, y: 0, w: 1, h: 1, kind: 'slash', perSection: 61 }],
+    ['a rack with no rows', { x: 0, y: 0, w: 1, h: 1, kind: 'rack', cols: 4 }],
+  ])('%s is drawn empty, and the box after it keeps its numbers', (_name, bad) => {
+    const typeConfig = { boxes: [bad, good] };
+    const layout = wallLayout(1, 2, typeConfig);
+    expect(backendWall.wallTotalSlots(1, 2, typeConfig)).toBe(5);
+    expect(layout.totalSlots).toBe(5);
+    expect(layout.slots.map((s) => s.position)).toEqual([1, 2, 3, 4, 5]);
+    for (const s of layout.slots) {
+      expect(Number.isFinite(s.cx) && Number.isFinite(s.cy)).toBe(true);
+      expect(s.cx).toBeGreaterThan(layout.wall.origin.x + layout.wall.cell);
+    }
+    expect(layout.wall.cell).toBeLessThan(400);
+  });
+
+  test('the most a wall may hold is the server\'s number', () => {
+    expect(WALL_MAX_SLOTS).toBe(backendWall.WALL_MAX_SLOTS);
   });
 });

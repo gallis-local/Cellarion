@@ -1621,11 +1621,11 @@
       "hint": "Tap a box to change what is inside it. Tap a dashed cell to add a box there.",
       "canvasLabel": "The wall, {{cols}} cells wide and {{rows}} high",
       "cellAria": "Empty wall at {{label}}, add a box",
-      "boxAria": "Box {{label}}, {{kind}}, {{n}} bottles",
+      "boxAria": "Box {{label}}, {{kind}}, {{n}} bottle(s)",
       "boxTitle": "Box {{label}}",
-      "boxHolds": "Holds {{n}} bottles",
+      "boxHolds": "Holds {{n}} bottle(s)",
       "boxHoldsNone": "Holds no bottles",
-      "inUse": "{{n}} bottles lie in this box. Move them out before you remove it or change what is inside. It can still grow.",
+      "inUse": "This box has {{n}} bottle(s) in it. Move them out before you remove it or change what is inside. It can still grow.",
       "inside": "Inside",
       "kind_x": "X",
       "kind_slash": "Diagonal /",
@@ -1648,6 +1648,7 @@
       "emptyTitle": "Empty wall at {{label}}",
       "emptyHint": "Choose what to put here.",
       "nothingSelected": "No box is chosen. Tap one in the wall above.",
+      "tooMany": "This wall would hold {{n}} bottles. A rack can hold at most {{max}}: make a box smaller or take one away.",
       "needsBox": "Add a box that holds bottles before you create the wall.",
       "needsBoxEdit": "A wall needs at least one box that holds bottles.",
       "editRack": "Rename, group or change this wall",
@@ -2010,6 +2011,8 @@
       "bottleArriveUndo": "Arrival undone (back on order)",
       "bottleBulkArrive": "Bottles arrived in bulk",
       "bottleChangeWine": "Changed a bottle's wine",
+      "bottleImport": "Imported bottles",
+      "importPhotos": "Photos from an import",
       "imageAttach": "Photo added",
       "imageLink": "Photos linked",
       "imageDefault": "Default photo changed"
@@ -4476,6 +4479,7 @@
     "doneText": "Done — the rack is reorganized in Cellarion. Now move the bottles in your physical rack to match; use this list as your guide:",
     "bookTip": "Tip: the Cellar Book gives you a printable map of the new layout.",
     "fillFrom": "First slot at",
+    "wallHint": "A wall is filled box after box from that corner. In a pile, the first bottle lies on top.",
     "cornerTopLeft": "Top left",
     "cornerTopRight": "Top right",
     "cornerBottomLeft": "Bottom left",
@@ -5247,6 +5251,7 @@
       "oenoExport": "Oeno by Vintec",
       "generic": "CSV",
       "ploc": "Ploc",
+      "macave": "Ma Cave à Vins",
       "receipt": "Receipt"
     },
     "receipt": {
@@ -5351,6 +5356,10 @@
       "plocExtraSlots": "\"{{wine}}\" has {{slots}} slot(s) recorded but only {{stock}} bottle(s) in stock, so the extra slots were left empty.",
       "plocRackTooBig": "\"{{rack}}\" is {{rows}} x {{cols}}, larger than a Cellarion rack allows (20 x 20). Its bottles will be imported without a position.",
       "plocUnmatchedHistory": "{{count}} history entr(y/ies) refer to wines that are not in the wines file, and were skipped.",
+      "maCaveConsumedNotImported": "{{n}} wine(s) in the file have a number in \"{{column}}\". Bottles you have already drunk are not added to your drinking history, because the file does not say when they were drunk.",
+      "maCavePhotos": "Also bring in the {{n}} photo(s) your file links to, and share them publicly in the wine registry. They are copied from Ma Cave à Vins onto your bottles as you took them, background included.",
+      "maCavePhotosNeedFile": "This saved import cannot bring in the {{n}} photo(s) your file links to: the links are not kept in a saved import. To bring them in, start again with the file.",
+      "maCaveNoneLeft": "{{n}} wine(s) in the file have no bottle left, so they were not added.",
       "ctPendingOnOrder_one": "{{count}} bottle still on order in CellarTracker will be imported as on order: {{wines}}. It stays out of your cellar until you mark it as arrived.",
       "ctPendingOnOrder_other": "{{count}} bottles still on order in CellarTracker will be imported as on order: {{wines}}. They stay out of your cellar until you mark them as arrived."
     },
@@ -5417,6 +5426,8 @@
       "encodingLine": "File encoding: {{encoding}}",
       "plocTitle": "Ploc",
       "plocDesc": "Ploc exports several files — select them all at once. The wines file carries your bottles, the cellars file their exact slot positions, and the purchases-and-consumptions file your purchase dates, prices and drinking history.",
+      "maCaveTitle": "Ma Cave à Vins",
+      "maCaveDesc": "The file the Ma Cave à Vins app (My wines cellar) exports, as it is. Its German column names are read today; if yours are in another language, send us a sample and we will add it.",
       "dropHereMulti": "Drop your file here or click to browse — select several at once for a Ploc export"
     },
     "wholeImport": {
@@ -5631,6 +5642,8 @@
       "couldntPlace": "Couldn't place",
       "pendingIdentityNote": "{{n}} wine(s) couldn't be fully identified from your file — the bottles are in your cellar, and our curators will complete the details.",
       "uncheckedNote": "{{n}} new wine(s) from your file are in your cellar. A curator checks their details before other members can see them.",
+      "photosQueuedNote": "Up to {{n}} photo(s) linked in your file are being added to your bottles, one after another. A photo that cannot be fetched is skipped.",
+      "photosNotQueuedNote": "{{n}} photo(s) linked in your file could not be taken right now (there is a daily limit). You can still add them to those bottles yourself.",
       "autoCreatedRacks": "Auto-created racks ({{count}})",
       "unplacedSummary": "Bottles that couldn't be placed in a rack ({{count}})",
       "unplacedRow": "Row {{row}} → rack <1>{{rack}}</1>",
@@ -6388,6 +6401,19 @@
         "where": "On a cellar's Racks page, choose New rack and pick the type Wall."
       }
     }
+  },
+  "places": {
+    "inRack": "{{rack}} · {{place}}",
+    "pile": "{{box}} {{section}} · {{n}}",
+    "bin": "{{box}} · {{n}}",
+    "row": "{{box}} · row {{row}}, {{n}}",
+    "shelf": "{{box}} · shelf {{row}}, {{n}}",
+    "sectionTop": "top",
+    "sectionLeft": "left",
+    "sectionRight": "right",
+    "sectionBottom": "bottom",
+    "sectionUpper": "upper",
+    "sectionLower": "lower"
   },
   "cellarVintageBeta": {
     "wineTitle": "The wine",
