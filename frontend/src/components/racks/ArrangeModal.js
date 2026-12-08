@@ -15,6 +15,7 @@ import {
 import { formatVintage } from '../../utils/vintage';
 import { slotPlace } from '../../utils/wallLayout';
 import { wallWords } from '../../utils/slotLabel';
+import { formatDateTime } from '../../utils/appLocale';
 
 /**
  * "Organize this rack" — pick a strategy and fill corner, preview which
@@ -220,9 +221,10 @@ export default function ArrangeModal({ rack, onPreview, onApply, onClose }) {
           ) : (
             <>
               <p className="arrange-summary">
-                {t('arrange.summary', '{{count}} bottles change place ({{moves}} moves):', {
+                {t('arrange.summary', '{{bottles}} change place ({{moves}}):', {
                   count: changeCount,
-                  moves: changeCount,
+                  bottles: t('arrange.bottles', '{{count}} bottles', { count: changeCount }),
+                  moves: t('arrange.moves', '{{count}} moves', { count: changeCount }),
                 })}
               </p>
               {changesTable(plan.changes)}
@@ -254,7 +256,7 @@ export default function ArrangeModal({ rack, onPreview, onApply, onClose }) {
             {freshlyApplied
               ? t('arrange.doneText', 'Done — the rack is reorganized in Cellarion. Now move the bottles in your physical rack to match; use this list as your guide:')
               : t('arrange.lastPlanIntro', 'Your last organization of this rack, applied {{when}} — use this list as your guide:', {
-                  when: new Date(record.appliedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+                  when: formatDateTime(record.appliedAt, { dateStyle: 'medium', timeStyle: 'short' }),
                 })}
           </p>
           {changesTable(record.changes)}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { lazy } from '../utils/lazyWithReload';
 import { useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { useBackHere } from '../utils/useBackHere';
@@ -19,6 +19,8 @@ import ShelfView from '../components/racks/ShelfView';
 // Lazy: ShelfView3D pulls in three.js (~250 kB gzip) — only load it when the
 // user actually switches to the 3D view, not on every visit to the racks page.
 const ShelfView3D = lazy(() => import('../components/racks/ShelfView3D'));
+const RackLightsSetup = lazy(() => import('../components/racks/RackLightsSetup')); // early access, few open it
+import { rackTakesLights, useLightControllersHere } from '../components/racks/rackLights';
 import { TYPE_DIMENSIONS } from '../components/racks/RackTypeSelector';
 import { createRackTypeConfig, defaultTypeConfig } from '../utils/rackTypeConfig';
 import { ConsumeModal } from '../components/ConsumeModal';
@@ -29,7 +31,8 @@ import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPromp
 import ArrangeModal from '../components/racks/ArrangeModal';
 import ZoneEditorModal from '../components/racks/ZoneEditorModal';
 import RackAuditModal from '../components/racks/RackAuditModal';
-import { LENSES, getLensStyle, getLensLegend, bottleMatchesSearch } from '../utils/rackLens';
+import { useRackLens } from '../components/racks/useRackLens';
+import RackLensToolbar from '../components/racks/RackLensToolbar';
 import CellarNav from '../components/CellarNav';
 import CellarPageHeader from '../components/CellarPageHeader';
 import DialogBox from '../components/DialogBox';
@@ -92,52 +95,8 @@ function CellarRacks() {
     }
   };
 
-  // Lens: which dimension colors the slots (type = classic wine-type colors).
-  // Persisted like the view mode so the choice survives navigation.
-  const [lens, setLensState] = useState(() => {
-    try {
-      const stored = window.localStorage.getItem('cellarion.rackLens');
-      return LENSES.includes(stored) ? stored : 'type';
-    } catch {
-      return 'type';
-    }
-  });
-  const setLens = (l) => {
-    setLensState(l);
-    try {
-      window.localStorage.setItem('cellarion.rackLens', l);
-    } catch {
-      // not persisted — fine
-    }
-  };
-
-  // Free-text search across rack slots — non-matching slots are dimmed.
-  const [rackSearch, setRackSearch] = useState('');
-  const searchActive = rackSearch.trim().length > 0;
-
-  // Per-slot style callback for the renderers; null = default rendering.
-  // Empty/disabled slots and non-matching bottles dim while searching so
-  // matches pop; the lens picks the fill for filled slots.
-  const getSlotStyle = useMemo(() => {
-    if (lens === 'type' && !searchActive) return null;
-    return (slot) => {
-      const bottle = slot?.bottle;
-      const style = bottle ? getLensStyle(lens, bottle) : null;
-      const dim = searchActive && (!bottle || !bottleMatchesSearch(bottle, rackSearch));
-      return { ...(style || {}), dim };
-    };
-  }, [lens, searchActive, rackSearch]);
-
-  // While searching, show a match count on every rack tab so cross-rack
-  // hits are visible from the current rack.
-  const matchCounts = useMemo(() => {
-    if (!searchActive) return null;
-    const counts = {};
-    for (const r of racks) {
-      counts[r._id] = r.slots.filter(s => s.bottle && bottleMatchesSearch(s.bottle, rackSearch)).length;
-    }
-    return counts;
-  }, [racks, searchActive, rackSearch]);
+  const rackLens = useRackLens(racks, id);
+  const { getSlotStyle, matchCounts } = rackLens;
 
   // active popup: { rackId, position, slot: slotData|null } — rendered as fixed modal
   const [activePopup, setActivePopup] = useState(null);
@@ -199,6 +158,8 @@ function CellarRacks() {
 
   // Rack tools (⋮) dropdown in the lens toolbar
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [lightsOpen, setLightsOpen] = useState(false); // "Set up lights" (cellar lights)
+  const lightControllers = useLightControllersHere(id);
 
   // "Move bottles to another rack" (MoveRackBottlesModal). Holds the SOURCE
   // rack's id while open — pinned, because reloading the racks after the move
@@ -845,6 +806,11 @@ function CellarRacks() {
                 {t('audit.openBtn', 'Audit')}
               </button>
             )}
+            {rackTakesLights(rack) && lightControllers.length > 0 && (
+              <button type="button" role="menuitem" onClick={() => { setToolsOpen(false); setLightsOpen(true); }}>
+                {t('rackLights.menuItem', 'Set up lights…')}
+              </button>
+            )}
           </div>
         </>
       )}
@@ -1127,59 +1093,11 @@ function CellarRacks() {
 
           {/* Lens + search toolbar (the 3D shelf view doesn't support lenses yet) */}
           {!((rack.type === 'shelf' || rack.type === 'cabinet') && !rack.isModular && viewMode === '3d') && (
-            <>
-              <div className="rack-lens-toolbar">
-                <div className="rack-lens-search-wrap">
-                  <svg className="rack-lens-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  <input
-                    type="search"
-                    className="rack-lens-search"
-                    placeholder={t('rackLens.searchPlaceholder', 'Find in racks…')}
-                    aria-label={t('rackLens.searchPlaceholder', 'Find in racks…')}
-                    value={rackSearch}
-                    onChange={e => setRackSearch(e.target.value)}
-                  />
-                  {searchActive && (
-                    <button
-                      type="button"
-                      className="rack-lens-search-clear"
-                      onClick={() => setRackSearch('')}
-                      aria-label={t('common.clear', 'Clear')}
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-                <div className="rack-lens-segment" role="tablist" aria-label={t('rackLens.colorBy', 'Color by')}>
-                  <button role="tab" aria-selected={lens === 'type'} className={`rack-lens-segment-btn ${lens === 'type' ? 'active' : ''}`} onClick={() => setLens('type')}>
-                    {t('rackLens.lensType', 'Wine type')}
-                  </button>
-                  <button role="tab" aria-selected={lens === 'maturity'} className={`rack-lens-segment-btn ${lens === 'maturity' ? 'active' : ''}`} onClick={() => setLens('maturity')}>
-                    {t('rackLens.lensMaturity', 'Drink window')}
-                  </button>
-                  <button role="tab" aria-selected={lens === 'age'} className={`rack-lens-segment-btn ${lens === 'age' ? 'active' : ''}`} onClick={() => setLens('age')}>
-                    {t('rackLens.lensAge', 'Bottle age')}
-                  </button>
-                  <button role="tab" aria-selected={lens === 'rating'} className={`rack-lens-segment-btn ${lens === 'rating' ? 'active' : ''}`} onClick={() => setLens('rating')}>
-                    {t('rackLens.lensRating', 'My rating')}
-                  </button>
-                </div>
-                {rackToolsMenu}
-              </div>
-              <div className="rack-lens-legend" aria-hidden="true">
-                {getLensLegend(lens).map(e => (
-                  <span key={e.tKey} className="rack-lens-chip">
-                    <span className="rack-lens-dot" style={{ background: e.fill }} />
-                    {t(e.tKey)}
-                  </span>
-                ))}
-              </div>
-              {canEdit && (
-                <p className="rack-drag-hint">
-                  {t('rackLens.dragHintMove', 'Tip: drag a bottle to an empty slot to move it, onto another bottle to swap them — or tap the bottle and choose Move.')}
-                </p>
-              )}
-            </>
+            <RackLensToolbar
+              lens={rackLens.lens} setLens={rackLens.setLens}
+              rackSearch={rackLens.rackSearch} setRackSearch={rackLens.setRackSearch} searchActive={rackLens.searchActive}
+              toolsMenu={rackToolsMenu} canEdit={canEdit} lights={rackLens.lights}
+            />
           )}
           {shelf3d && rackToolsMenu && <div className="rack-tools-row">{rackToolsMenu}</div>}
           {(rack.type === 'shelf' || rack.type === 'cabinet') && !rack.isModular && (
@@ -1225,6 +1143,7 @@ function CellarRacks() {
                   setActivePopup(null);
                 } else {
                   setActivePopup({ rackId: rack._id, position: pos, slot: slotData || null });
+                  rackLens.lights.tap(rack._id, slotData);
                 }
               };
               const movingPos = moving?.rackId === rack._id ? moving.position : null;
@@ -1268,12 +1187,14 @@ function CellarRacks() {
                   setActivePopup(null);
                 } else {
                   setActivePopup({ rackId: rack._id, position: pos, slot: slotData || null });
+                  rackLens.lights.tap(rack._id, slotData);
                 }
               }}
               onDelete={() => setDeleteConfirm(rack._id)}
               onNfcLink={() => setNfcModal({ rackId: rack._id })}
               onZones={() => setZonesOpen(true)}
               onEdit={() => setEditRack(rack._id)}
+              zoneLights={rackLens.lights.zonesFor(rack._id)}
             />
           )}
           </div>
@@ -1319,6 +1240,11 @@ function CellarRacks() {
                   slot={activePopup.slot}
                   zone={popupZone}
                   canEdit={canEdit}
+                  // A slot whose bottle no longer exists arrives as bottle: null;
+                  // no link then, so the popup still opens and can clear the slot.
+                  bottleLink={(activePopup.slot.bottle?._id || activePopup.slot.bottle)
+                    ? { to: `/cellars/${id}/bottles/${String(activePopup.slot.bottle?._id || activePopup.slot.bottle)}`, state: backHere }
+                    : undefined}
                   onPour={() => handlePour(activePopup.rackId, (activePopup.slot.bottle?._id || activePopup.slot.bottle).toString())}
                   onRemoveFromRack={() => handleRemoveFromRack(activePopup.rackId, activePopup.position)}
                   onMove={() => {
@@ -1438,6 +1364,10 @@ function CellarRacks() {
           onClearSlot={(position) => auditClearSlot(rack._id, position)}
           onClose={() => setAuditOpen(false)}
         />
+      )}
+
+      {lightsOpen && rack && (
+        <Suspense fallback={null}><RackLightsSetup rack={rack} onClose={() => setLightsOpen(false)} /></Suspense>
       )}
 
       {/* Rename / regroup */}

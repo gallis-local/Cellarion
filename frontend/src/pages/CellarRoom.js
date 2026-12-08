@@ -1007,18 +1007,33 @@ export default function CellarRoom() {
           {/* Bottle detail panel (left side) */}
           {selectedBottle && (() => {
             const bottle = selectedBottle.slot?.bottle;
+            const bottleTo = bottle?._id ? `/cellars/${id}/bottles/${bottle._id}` : null;
             const wine = bottle?.wineDefinition;
             const rackObj = racks.find(r => r._id === selectedBottle.rackId);
             return (
               <div className="room-bottle-panel">
                 <div className="room-bottle-panel-header">
-                  <h3>{wine?.name || t('common.unknown', 'Unknown')}</h3>
-                  <button className="room-bottle-panel-close" onClick={() => setSelectedBottle(null)} aria-label="Close">&times;</button>
+                  <h3>
+                    {bottleTo ? (
+                      <Link to={bottleTo} state={backHere} className="room-bottle-panel-link">
+                        {wine?.name || t('common.unknown', 'Unknown')}
+                      </Link>
+                    ) : (wine?.name || t('common.unknown', 'Unknown'))}
+                  </h3>
+                  <button className="room-bottle-panel-close" onClick={() => setSelectedBottle(null)} aria-label={t('common.close', 'Close')}>&times;</button>
                 </div>
-                <WineImage image={wine?.image} alt={wine?.name} className="room-bottle-panel-img" />
+                {/* The picture opens the bottle too; the name above is the link
+                    a screen reader hears, so this one stays out of the tab order. */}
+                {bottleTo ? (
+                  <Link to={bottleTo} state={backHere} className="room-bottle-panel-img-link" tabIndex={-1} aria-hidden="true">
+                    <WineImage image={wine?.image} alt="" className="room-bottle-panel-img" />
+                  </Link>
+                ) : (
+                  <WineImage image={wine?.image} alt={wine?.name} className="room-bottle-panel-img" />
+                )}
                 <div className="room-bottle-panel-info">
                   {(wine?.producer || bottle?.vintage) && (
-                    <p className="room-bottle-producer">
+                    <p className="room-bottle-producer dot-list">
                       {wine?.producer && <span>{wine.producer}</span>}{' '}
                       {bottle?.vintage && <span>{formatVintage(bottle.vintage, t)}</span>}
                     </p>
@@ -1071,7 +1086,7 @@ export default function CellarRoom() {
               <div className="room-bottle-panel">
                 <div className="room-bottle-panel-header">
                   <h3>{t('racks.slotPlaceBottle', { position: emptySlotTarget.position })}</h3>
-                  <button className="room-bottle-panel-close" onClick={() => setEmptySlotTarget(null)} aria-label="Close">&times;</button>
+                  <button className="room-bottle-panel-close" onClick={() => setEmptySlotTarget(null)} aria-label={t('common.close', 'Close')}>&times;</button>
                 </div>
                 {rackObj && (
                   <p className="room-bottle-rack" style={{ margin: '0 0 0.5rem' }}>

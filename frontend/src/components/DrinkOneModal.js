@@ -9,6 +9,8 @@ import { isReserved, reservationSummary } from '../utils/reservation';
 import './DrinkOneModal.css';
 import { slotLabel as slotWords } from '../utils/slotLabel';
 import { bottleSizeLabel, DEFAULT_SIZE } from '../config/bottleSizes';
+import { formatDay, formatPrice } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 /**
  * "Drink one" from a grouped entry or the vintage page: pick WHICH bottle of
@@ -24,17 +26,17 @@ import { bottleSizeLabel, DEFAULT_SIZE } from '../config/bottleSizes';
  * prompt as the bottle page does.
  */
 export default function DrinkOneModal({ bottles, rackMap, wineName, onClose, onDone, placesKnown = true }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { apiFetch, user } = useAuth();
 
   const slotOf = (b) => b.rackInfo || rackMap?.get(String(b._id)) || null;
   const slotLabel = (b) => slotWords(slotOf(b), t);
   const purchaseLabel = (b) => {
     const parts = [];
-    if (b.purchaseDate) parts.push(new Date(b.purchaseDate).toLocaleDateString(i18n.language, { year: 'numeric', month: 'short' }));
-    if (b.price != null && b.price !== '') parts.push(`${b.price} ${b.currency || ''}`.trim());
+    if (b.purchaseDate) parts.push(formatDay(b.purchaseDate, { year: 'numeric', month: 'short' }));
+    if (b.price != null && b.price !== '') parts.push(`${formatPrice(b.price)} ${b.currency || ''}`.trim());
     if (b.purchaseLocation) parts.push(b.purchaseLocation);
-    return parts.join(' · ');
+    return parts.join(DOT);
   };
   // What a row of the picker shows — equal for every bottle means the picker
   // would offer identical rows, so any of them is the answer. Only when the

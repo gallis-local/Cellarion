@@ -37,8 +37,9 @@ if (meiliKey.length < 16 || MEILI_PLACEHOLDERS.has(meiliKey.toLowerCase())) {
   process.exit(1);
 }
 
-if (!process.env.MAILGUN_API_KEY || !process.env.MAILGUN_DOMAIN) {
-  console.warn('Warning: MAILGUN_API_KEY / MAILGUN_DOMAIN not set — email verification disabled.');
+if (!(process.env.SMTP_HOST && process.env.MAIL_FROM)
+    && !(process.env.MAILGUN_API_KEY && process.env.MAILGUN_DOMAIN)) {
+  console.warn('Warning: no email set up (SMTP_HOST + MAIL_FROM, or MAILGUN_API_KEY + MAILGUN_DOMAIN) — email verification disabled.');
 }
 
 // Backstop: log unhandled rejections instead of letting Node's default policy
@@ -285,6 +286,12 @@ connectDB().then(async () => {
     },
     closeStreams: () => {
       eventBus.closeAll();
+      // The light controllers' streams and the cellars' light scenes.
+      // Required here, not at the top, as the drains below: they log through
+      // services/audit, which loads the models, and the routes have loaded
+      // them already.
+      require('./src/services/lightSceneOps').closeAll();
+      require('./src/services/lightBus').closeAll();
       mcpSessions.closeAllSessions('shutdown');
     },
     // The import's photo queue finishes the photo in hand. Required here, not

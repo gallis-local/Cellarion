@@ -12,6 +12,7 @@ const eventBus = require('../services/eventBus');
 const { revokeOAuthConnectionsForUser } = require('../services/mcpOAuth');
 const { CURRENT_PRIVACY_POLICY_VERSION } = require('../config/legal');
 const { errorBody } = require('../config/errorCodes');
+const { envSwitchOn } = require('../utils/envSwitch');
 const rateLimitsConfig = require('../config/rateLimits');
 const { sendVerificationEmail, sendPasswordResetEmail, sendAccountLockoutAlert, EMAIL_VERIFICATION_ENABLED } = require('../services/mailgun');
 const { isAccountLocked, isAccountLockedNow, recordLoginFailure, resetLoginAttempts } = require('../utils/loginAttempts');
@@ -28,6 +29,7 @@ const {
 const { resolvePendingShares } = require('../services/pendingShares');
 const { setSignupBinding, hasSignupBinding, clearSignupBinding } = require('../services/signupBinding');
 const { createDemoAccountWithinCeiling } = require('../services/demoAccount');
+const { demoEnabled } = require('../config/demo');
 
 const router = express.Router();
 
@@ -114,6 +116,12 @@ const demoLimiter = liveWindowLimiter({
 
 // POST /api/auth/register - Register new user
 router.post('/register', authLimiter, async (req, res) => {
+  // Private instance: PASSWORD_SIGNUP_ENABLED=false closes password sign-up
+  // (SSO keeps creating accounts either way); only pre-existing accounts can
+  // log in. Empty/unset means on, per utils/envSwitch.
+  if (!envSwitchOn('PASSWORD_SIGNUP_ENABLED')) {
+    return res.status(403).json(errorBody('password_signup_disabled'));
+  }
   try {
     const { username, email, password, consentPrivacyPolicy, consentDataProcessing, signupSource } = req.body;
 
@@ -239,7 +247,15 @@ router.post('/register', authLimiter, async (req, res) => {
 // isDemo short-circuits), and it is fully erased by the demoSweepJob reaper once
 // demoExpiresAt passes. Volume is bounded by demoLimiter (per-IP) plus a durable
 // global ceiling (demo.globalMax; set to 0 to disable demos entirely).
-router.post('/demo-login', demoLimiter, async (req, res) => {
+//
+// An install that switched the demo off (DEMO_ENABLED=false, config/demo) is
+// refused first, ahead of the limiter: an attempt that can never start a demo
+// is not one to count or to audit as a rate-limit hit.
+const requireDemoEnabled = (req, res, next) => (
+  demoEnabled() ? next() : res.status(403).json(errorBody('demo_disabled'))
+);
+
+router.post('/demo-login', requireDemoEnabled, demoLimiter, async (req, res) => {
   try {
     // Durable global ceiling — the real backstop against DB-bloat abuse, since
     // the in-memory per-IP limiter resets on restart. The count-check and the

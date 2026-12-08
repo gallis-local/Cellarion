@@ -1,6 +1,7 @@
 // User-data registry entries: keys, tokens and what the account used. Bridge
 // keys and their usage, API tokens, export links, idempotent-write records,
-// OAuth codes, the MCP action ledger, climate devices, imports and receipts,
+// OAuth codes, the MCP action ledger, climate devices, light controllers and
+// light maps, imports and receipts,
 // AI and chat usage, value snapshots, price tracking and cellar invites.
 // One part of the REGISTRY of services/userDataRegistry.js, which documents the
 // entry shape and runs the entries in order.
@@ -16,6 +17,8 @@ const McpActionLog = require('../../models/McpActionLog');
 const AiUsage = require('../../models/AiUsage');
 const ClimateDevice = require('../../models/ClimateDevice');
 const ClimateReading = require('../../models/ClimateReading');
+const LightController = require('../../models/LightController');
+const RackLightMap = require('../../models/RackLightMap');
 const CellarValueSnapshot = require('../../models/CellarValueSnapshot');
 const ChatUsage = require('../../models/ChatUsage');
 const ImportSession = require('../../models/ImportSession');
@@ -38,8 +41,8 @@ module.exports = [
     purge: (ctx) => BridgeKey.deleteMany({ user: ctx.userId }),
     exportFragment: async (ctx) => ({
       bridgeKeys: markTrunc(ctx, 'bridgeKeys', await BridgeKey.find({ user: ctx.userId })
-        .select('name prefix instanceHost termsVersion termsAcceptedAt lastUsedAt createdAt revokedAt').limit(EXPORT_MAX).lean())
-        .map(k => ({ name: k.name, prefix: k.prefix, instanceHost: k.instanceHost, termsVersion: k.termsVersion, termsAcceptedAt: k.termsAcceptedAt, lastUsedAt: k.lastUsedAt, createdAt: k.createdAt, revokedAt: k.revokedAt })),
+        .select('name kind appUrl prefix instanceHost termsVersion termsAcceptedAt lastUsedAt createdAt revokedAt').limit(EXPORT_MAX).lean())
+        .map(k => ({ name: k.name, kind: k.kind === 'app' ? 'app' : 'install', appUrl: k.appUrl || null, prefix: k.prefix, instanceHost: k.instanceHost, termsVersion: k.termsVersion, termsAcceptedAt: k.termsAcceptedAt, lastUsedAt: k.lastUsedAt, createdAt: k.createdAt, revokedAt: k.revokedAt })),
     }),
   },
   {
@@ -167,6 +170,52 @@ module.exports = [
           .map(r => ({ ts: r.ts, device: r.meta?.device, channel: r.meta?.channel, type: r.meta?.type, value: r.value })),
       };
     },
+  },
+
+  // ── Cellar lights ───────────────────────────────────────────────────────
+  {
+    // A controller's API token is hard-deleted by the ApiToken entry above.
+    // The export carries what the row holds about the device, never the token.
+    model: LightController, category: 'personal-data', userFields: ['user'],
+    purge: (ctx) => LightController.deleteMany({ user: ctx.userId }),
+    exportFragment: async (ctx) => ({
+      lightControllers: markTrunc(ctx, 'lightControllers', await LightController.find({ user: ctx.userId }).limit(EXPORT_MAX).lean())
+        .map(c => ({
+          name: c.name,
+          cellar: c.cellar,
+          firmware: c.firmware,
+          outputs: (c.outputs || []).map(o => ({ leds: o.leds, kind: o.kind })),
+          budgetMa: c.budgetMa,
+          lastSeenAt: c.lastSeenAt,
+          lastRssi: c.lastRssi,
+          createdAt: c.createdAt,
+        })),
+    }),
+  },
+  {
+    // A light map is made by the owner of its controller (`user`). Erasure
+    // takes the maps the account made, and the maps of every rack in the
+    // account's own cellars, whoever made them: those racks are erased with
+    // the cellars (the Rack entry), and a map of a rack that is gone lights
+    // nothing.
+    model: RackLightMap, category: 'personal-data', userFields: ['user'],
+    purge: (ctx) => RackLightMap.deleteMany({ $or: [{ user: ctx.userId }, { cellar: { $in: ctx.cellarIds } }] }),
+    exportFragment: async (ctx) => ({
+      lightMaps: markTrunc(ctx, 'lightMaps', await RackLightMap.find({ user: ctx.userId }).limit(EXPORT_MAX).lean())
+        .map(m => ({
+          rack: m.rack,
+          cellar: m.cellar,
+          controller: m.controller,
+          shape: m.shape,
+          runs: (m.runs || []).map(r => ({
+            output: r.output, ledFirst: r.ledFirst, ledLast: r.ledLast, places: r.places, ...(r.shares ? { shares: true } : {}),
+          })),
+          ledsPerPlace: m.ledsPerPlace,
+          nudges: (m.nudges || []).map(n => ({ place: n.place, by: n.by })),
+          createdAt: m.createdAt,
+          updatedAt: m.updatedAt,
+        })),
+    }),
   },
 
   // ── Import & usage ──────────────────────────────────────────────────────

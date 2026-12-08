@@ -1,6 +1,6 @@
 /**
- * /api/admin/settings/rate-limits — the registry lockdown and Registry
- * Bridge groups.
+ * /api/admin/settings/rate-limits — the registry lockdown, Registry Bridge
+ * and API new-wine groups.
  *
  * Before this, `registryRead` (the distinct-wines-per-day cap) was declared
  * in config/rateLimits.js defaults but dropped by load() and unknown to the
@@ -20,6 +20,7 @@ jest.mock('../../models/User', () => ({ findById: jest.fn(), exists: jest.fn().m
 const express = require('express');
 const http = require('http');
 const jwt = require('jsonwebtoken');
+const SiteConfig = require('../../models/SiteConfig');
 const rateLimitsConfig = require('../../config/rateLimits');
 const { updateSiteConfig } = require('../../utils/siteConfig');
 const { capsNow, capFor } = require('../../services/bridgeQuota');
@@ -104,4 +105,39 @@ test('out-of-range values are refused with the field named, and nothing is writt
   }
   expect(updateSiteConfig).not.toHaveBeenCalled();
   expect(capsNow().fetches).toBe(300);
+});
+
+// New registry wines per member per UTC day through a personal API token
+// (services/apiNewWines.js). 0 is allowed: the API then creates no wines.
+test('apiWines.dailyMax: default 1000, a PATCH reaches the allowance, 0 is accepted', async () => {
+  const get = await fetch(`${baseUrl}/api/admin/settings/rate-limits`, { headers: { Authorization: `Bearer ${admin()}` } });
+  expect((await get.json()).config.apiWines).toEqual({ dailyMax: 1000 });
+
+  let res = await patch({ apiWines: { dailyMax: 0 } });
+  expect(res.status).toBe(200);
+  expect((await res.json()).config.apiWines).toEqual({ dailyMax: 0 });
+  expect(rateLimitsConfig.get().apiWines.dailyMax).toBe(0);
+
+  // Another group's PATCH leaves it as it was.
+  res = await patch({ bridge: { fetches: 1000 } });
+  expect((await res.json()).config.apiWines).toEqual({ dailyMax: 0 });
+});
+
+test('apiWines.dailyMax out of range or not an integer is refused with the field named', async () => {
+  for (const dailyMax of [-1, 100_001, 2.5, 'lots']) {
+    const res = await patch({ apiWines: { dailyMax } });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain('apiWines.dailyMax');
+  }
+  expect(updateSiteConfig).not.toHaveBeenCalled();
+  expect(rateLimitsConfig.get().apiWines.dailyMax).toBe(1000);
+});
+
+test('load() keeps a stored apiWines.dailyMax, 0 included, and falls back to the default', async () => {
+  SiteConfig.findOne.mockResolvedValueOnce({ value: { apiWines: { dailyMax: 0 } } });
+  await rateLimitsConfig.load();
+  expect(rateLimitsConfig.get().apiWines).toEqual({ dailyMax: 0 });
+  SiteConfig.findOne.mockResolvedValueOnce({ value: { api: { max: 300 } } });
+  await rateLimitsConfig.load();
+  expect(rateLimitsConfig.get().apiWines).toEqual({ dailyMax: 1000 });
 });

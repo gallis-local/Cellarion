@@ -8,6 +8,7 @@ import WineListMenu from '../components/WineListMenu';
 import IntegerField from '../components/IntegerField';
 import './WineListEditor.css';
 import { formatVintage } from '../utils/vintage';
+import { formatNumber } from '../utils/appLocale';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -79,6 +80,11 @@ function WineListEditor() {
   const lastSavedRef = useRef(null);
   const lastErrorRef = useRef(null);
   const savingRef = useRef(false);
+  // On a phone the tabs scroll sideways; the chosen one is brought into view.
+  const activeTabRef = useRef(null);
+  useEffect(() => {
+    activeTabRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [activeTab]);
 
   // Load wine list and the cellar's distinct wines
   const fetchData = useCallback(async () => {
@@ -580,6 +586,7 @@ function WineListEditor() {
         {tabs.map(tab => (
           <button
             key={tab.id}
+            ref={activeTab === tab.id ? activeTabRef : undefined}
             className={`wle-tab ${activeTab === tab.id ? 'active' : ''}`}
             onClick={() => setActiveTab(tab.id)}
           >
@@ -920,7 +927,7 @@ function WineListEditor() {
             {branding.logoUrl && (
               <img
                 src={logoSrc}
-                alt="Logo"
+                alt={t('wineLists.logo', 'Logo')}
                 className="wle-logo-preview"
               />
             )}
@@ -1140,7 +1147,7 @@ function WineListEditor() {
                   <p>{t('wineLists.bottlesInStock')}</p>
                 </div>
                 <div className="stat-card">
-                  <h2>{layout.currencySymbol || '$'}{stats.summary.potentialRevenue.toLocaleString()}</h2>
+                  <h2>{layout.currencySymbol || '$'}{formatNumber(stats.summary.potentialRevenue)}</h2>
                   <p>{t('wineLists.potentialRevenue')}</p>
                 </div>
                 <div className="stat-card">

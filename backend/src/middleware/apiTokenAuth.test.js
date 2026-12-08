@@ -37,6 +37,7 @@ const {
   authenticateApiToken,
   isRequestAllowed,
   classifyRequest,
+  SCOPE_ALLOWLIST,
 } = require('./apiTokenAuth');
 const { SUNSET } = require('../config/apiDeprecations');
 
@@ -128,6 +129,7 @@ describe('isRequestAllowed (default-deny)', () => {
     ['POST', `/api/racks/${oid}/arrange/apply`],
     // Writes are never granted by read
     ['POST', '/api/bottles'],
+    ['POST', '/api/bottles/bulk-add'],
     ['DELETE', `/api/cellars/${oid}`],
     ['POST', `/api/bottles/${oid}/consume`],
     ['POST', '/api/tokens'],
@@ -230,6 +232,50 @@ describe('isRequestAllowed (default-deny)', () => {
     expect(isRequestAllowed(BOTH, 'POST', '/api/climate/ingest')).toBe(false);
   });
 
+  test('lights scope reaches its controller\'s stream, frame and status report, and nothing else', () => {
+    const LIGHTS = ['lights'];
+    expect(SCOPE_ALLOWLIST.lights).toHaveLength(3);
+    for (const [method, path] of [
+      ['GET', '/api/lights/stream'],
+      ['GET', '/api/lights/frame'],
+      ['POST', '/api/lights/status'],
+      ['GET', '/api/lights/Stream/'],
+    ]) {
+      expect([method, path, isRequestAllowed(LIGHTS, method, path)]).toEqual([method, path, true]);
+    }
+    for (const [method, path] of [
+      ['POST', '/api/lights/stream'],
+      ['POST', '/api/lights/frame'],
+      ['GET', '/api/lights/status'],
+      ['GET', '/api/lights/stream/x'],
+      ['GET', '/api/lights/frames'],
+      ['POST', `/api/lights/controllers/${oid}/test`],
+      ['GET', '/api/lights/controllers'],
+      ['POST', '/api/lights/controllers'],
+      ['PUT', `/api/lights/controllers/${oid}`],
+      ['DELETE', `/api/lights/controllers/${oid}`],
+      ['POST', '/api/climate/ingest'],
+      ['GET', '/api/stats/overview'],
+      ['GET', '/api/cellars'],
+      ['GET', '/api/racks'],
+      ['GET', '/api/events/stream'],
+      ['POST', '/api/mcp'],
+      ['GET', '/api/users/me/export'],
+    ]) {
+      expect([method, path, isRequestAllowed(LIGHTS, method, path)]).toEqual([method, path, false]);
+    }
+    // And no other scope reaches the controller routes or the device routes.
+    for (const scope of ['read', 'consume', 'write', 'climate']) {
+      expect(isRequestAllowed([scope], 'GET', '/api/lights/controllers')).toBe(false);
+      expect(isRequestAllowed([scope], 'POST', '/api/lights/controllers')).toBe(false);
+      expect(isRequestAllowed([scope], 'DELETE', `/api/lights/controllers/${oid}`)).toBe(false);
+      expect(isRequestAllowed([scope], 'POST', `/api/lights/controllers/${oid}/test`)).toBe(false);
+      expect(isRequestAllowed([scope], 'GET', '/api/lights/stream')).toBe(false);
+      expect(isRequestAllowed([scope], 'GET', '/api/lights/frame')).toBe(false);
+      expect(isRequestAllowed([scope], 'POST', '/api/lights/status')).toBe(false);
+    }
+  });
+
   test('POST /api/mcp is granted by read AND consume — per-tool authz lives inside the MCP registry', () => {
     expect(isRequestAllowed(READ, 'POST', '/api/mcp')).toBe(true);
     expect(isRequestAllowed(BOTH, 'POST', '/api/mcp')).toBe(true); // read+consume
@@ -275,7 +321,17 @@ describe('isRequestAllowed (default-deny)', () => {
     expect(isRequestAllowed(WRITE, 'PUT', `/api/racks/${ID}/slots/1000000000`)).toBe(false);
     expect(isRequestAllowed(WRITE, 'DELETE', `/api/racks/${ID}/slots/1000000000000000000000`)).toBe(false);
     expect(isRequestAllowed(WRITE, 'PUT', '/api/racks/not-an-id/slots/1')).toBe(false);
-    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles')).toBe(false);
+    // Adding bottles: the two exact paths only, never the bulk edits or a sub-route.
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles')).toBe(true);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/')).toBe(true);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk-add')).toBe(true);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk-add/')).toBe(true);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk-add/x')).toBe(false);
+    expect(isRequestAllowed(WRITE, 'PUT', '/api/bottles/bulk-add')).toBe(false);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk')).toBe(false);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/bulk/add')).toBe(false);
+    expect(isRequestAllowed(WRITE, 'POST', '/api/bottles/import/confirm')).toBe(false);
+    expect(isRequestAllowed(WRITE, 'PUT', '/api/bottles')).toBe(false);
     expect(isRequestAllowed(WRITE, 'PUT', `/api/bottles/${ID}`)).toBe(false);
     expect(isRequestAllowed(WRITE, 'DELETE', `/api/bottles/${ID}`)).toBe(false);
     expect(isRequestAllowed(WRITE, 'POST', `/api/bottles/${ID}/consume`)).toBe(false);
@@ -283,9 +339,11 @@ describe('isRequestAllowed (default-deny)', () => {
     expect(isRequestAllowed(WRITE, 'GET', '/api/mcp/activity')).toBe(false);
   });
 
-  test('the moves need write: read and consume tokens are refused', () => {
+  test('the moves and the add need write: read and consume tokens are refused', () => {
     const ID = 'a'.repeat(24);
-    for (const scopes of [READ, CONSUME, BOTH, ['climate']]) {
+    for (const scopes of [READ, CONSUME, BOTH, ['climate'], ['lights']]) {
+      expect([scopes, isRequestAllowed(scopes, 'POST', '/api/bottles')]).toEqual([scopes, false]);
+      expect([scopes, isRequestAllowed(scopes, 'POST', '/api/bottles/bulk-add')]).toEqual([scopes, false]);
       expect([scopes, isRequestAllowed(scopes, 'POST', `/api/bottles/${ID}/move`)]).toEqual([scopes, false]);
       expect([scopes, isRequestAllowed(scopes, 'PUT', `/api/racks/${ID}/slots/12`)]).toEqual([scopes, false]);
       expect([scopes, isRequestAllowed(scopes, 'DELETE', `/api/racks/${ID}/slots/12`)]).toEqual([scopes, false]);
@@ -349,6 +407,31 @@ describe('classifyRequest: the documented reads, and the ones on their way out',
     expect(classifyRequest(READ, 'GET', path, SUNSET.getTime())).toBe('denied');
     // The documented reads are untouched by the date.
     expect(classifyRequest(READ, 'GET', '/api/stats/overview', SUNSET.getTime() + 1)).toBe('allowed');
+  });
+
+  test('a cellar\'s lights take a signed-in session only: no token reaches them, also not through the deprecated cellar reads', () => {
+    jest.useFakeTimers({ now: BEFORE_SUNSET });
+    try {
+      const lights = [
+        ['GET', `/api/cellars/${oid}/lights`],
+        ['GET', `/api/cellars/${oid}/lights/`],
+        ['GET', `/api/cellars/${oid}/Lights`],
+        ['POST', `/api/cellars/${oid}/lights/scene`],
+        ['HEAD', `/api/cellars/${oid}/lights`],
+      ];
+      for (const scopes of [READ, ['write'], ['consume'], ['read', 'consume', 'write'], ['lights'], ['climate']]) {
+        for (const [method, path] of lights) {
+          expect([scopes, method, path, classifyRequest(scopes, method, path)]).toEqual([scopes, method, path, 'denied']);
+        }
+      }
+      // The other cellar reads on their way out still answer until the sunset.
+      for (const path of [`/api/cellars/${oid}`, `/api/cellars/${oid}/statistics`, `/api/cellars/${oid}/lightsx`]) {
+        expect([path, classifyRequest(READ, 'GET', path)]).toEqual([path, 'deprecated']);
+      }
+      expect(classifyRequest(READ, 'GET', '/api/cellars')).toBe('allowed');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('what was never reachable stays denied', () => {
@@ -440,6 +523,23 @@ describe('authenticateApiToken', () => {
     expect(markTokenDeprecatedUse).not.toHaveBeenCalled();
   });
 
+  test('a cellar\'s lights, as the router mounted at /api/cellars/:id/lights sees them: read and write tokens → 403, nothing reached', async () => {
+    jest.useFakeTimers({ now: BEFORE_SUNSET });
+    const oid = 'a'.repeat(24);
+    for (const [scopes, method, path] of [[['read'], 'GET', '/'], [['write'], 'POST', '/scene'], [['read', 'write'], 'POST', '/scene']]) {
+      ApiToken.findOne.mockResolvedValue(activeToken({ scopes }));
+      User.findById.mockReturnValue(selectable(activeUser()));
+      const res = { ...mockRes(), setHeader: jest.fn(), on: jest.fn() };
+      const next = jest.fn();
+      await authenticateApiToken(mockReq(method, `/api/cellars/${oid}/lights`, path), res, next, RAW);
+      expect([scopes, method, res.status.mock.calls[0]?.[0]]).toEqual([scopes, method, 403]);
+      expect(res.json).toHaveBeenCalledWith({ error: 'API token scope insufficient for this request' });
+      expect(res.setHeader).not.toHaveBeenCalled(); // refused, not answered as deprecated
+      expect(next).not.toHaveBeenCalled();
+    }
+    jest.useRealTimers();
+  });
+
   test('unknown or revoked token → 401 (findOne filters revokedAt null)', async () => {
     ApiToken.findOne.mockResolvedValue(null);
     const req = mockReq(); const res = mockRes(); const next = jest.fn();
@@ -518,9 +618,11 @@ describe('authenticateApiToken', () => {
     }
   });
 
-  test('an OAuth token with the write scope CANNOT use the REST moves a personal write token reaches', async () => {
+  test('an OAuth token with the write scope CANNOT use the REST writes a personal write token reaches', async () => {
     const ID = 'a'.repeat(24);
     for (const [method, baseUrl, path] of [
+      ['POST', '/api/bottles', '/'],
+      ['POST', '/api/bottles', '/bulk-add'],
       ['POST', '/api/bottles', `/${ID}/move`],
       ['PUT', '/api/racks', `/${ID}/slots/3`],
       ['DELETE', '/api/racks', `/${ID}/slots/3`],
@@ -649,13 +751,15 @@ describe('authenticateApiToken', () => {
 });
 
 describe('self-revoke (DELETE /api/tokens/self) is reachable by every scope, and nothing else under /api/tokens is', () => {
-  test.each([['read'], ['consume'], ['write'], ['climate']])('scope %s may revoke its own token', (scope) => {
+  // A device token passes this allowlist too; the route itself then refuses
+  // it (routes/tokens.js), because a device is retired with its device row.
+  test.each([['read'], ['consume'], ['write'], ['climate'], ['lights']])('scope %s may revoke its own token', (scope) => {
     expect(isRequestAllowed([scope], 'DELETE', '/api/tokens/self')).toBe(true);
     expect(isRequestAllowed([scope], 'DELETE', '/api/tokens/self/')).toBe(true);
   });
 
   test('the token list, another token by id, and creating tokens stay session-only', () => {
-    for (const scope of ['read', 'consume', 'write', 'climate']) {
+    for (const scope of ['read', 'consume', 'write', 'climate', 'lights']) {
       expect(isRequestAllowed([scope], 'GET', '/api/tokens')).toBe(false);
       expect(isRequestAllowed([scope], 'DELETE', `/api/tokens/${'a'.repeat(24)}`)).toBe(false);
       expect(isRequestAllowed([scope], 'DELETE', '/api/tokens/selfish')).toBe(false);

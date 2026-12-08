@@ -6,6 +6,8 @@ import {
   bottleSizeMl, remainingMl, glassesLeft, drinkByDate, daysLeft, freshnessStatus,
 } from '../../utils/openBottle';
 import './OpenBottlePanel.css';
+import { formatDate } from '../../utils/appLocale';
+import { DOT } from '../../utils/dot';
 
 /**
  * Status card for an opened (Coravin'd / preserved) bottle: remaining volume
@@ -15,7 +17,7 @@ import './OpenBottlePanel.css';
  * normal consume flow.
  */
 export default function OpenBottlePanel({ bottle, canEdit, onBottleChange, onFinish }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -52,11 +54,9 @@ export default function OpenBottlePanel({ bottle, canEdit, onBottleChange, onFin
     }
   };
 
-  // Format in the language the user chose, not the one their OS happens to be
-  // in — and via i18n.language rather than a per-locale ternary, which would
-  // miss region-suffixed values like sv-SE.
+  // In the language the user chose, not the one their OS happens to be in.
   const dateFmt = (d) =>
-    new Date(d).toLocaleDateString(i18n.language || undefined, {
+    formatDate(d, {
       month: 'short', day: 'numeric',
     });
 
@@ -65,7 +65,7 @@ export default function OpenBottlePanel({ bottle, canEdit, onBottleChange, onFin
       <div className="obp-header">
         <span className="obp-title">
           🍷 {t('openBottle.openSince', 'Open since {{date}}', { date: dateFmt(bottle.openedAt) })}
-          {' · '}
+          {DOT}
           {t(`openBottle.method.${bottle.preservationMethod}`, bottle.preservationMethod || '')}
         </span>
         <span className={`obp-deadline obp-deadline--${status}`}>

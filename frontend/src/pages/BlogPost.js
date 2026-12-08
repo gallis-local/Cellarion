@@ -9,6 +9,8 @@ import SEOHead from '../components/SEOHead';
 import SITE_URL from '../config/siteUrl';
 import { isTranslation, languageName, nativeLanguageName } from '../utils/blogLanguage';
 import './Blog.css';
+import { formatDate } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 /**
  * The line that leads from one version of a post to the others. A translation
@@ -34,7 +36,7 @@ export function PostLanguages({ post, alternates, uiLanguage, t }) {
       {t('blog.alsoIn')}{' '}
       {others.map((a, i) => (
         <span key={a.slug}>
-          {i > 0 && ' · '}
+          {i > 0 && DOT}
           <Link to={`/blog/${a.slug}`} hrefLang={a.language} lang={a.language}>{nativeLanguageName(a.language)}</Link>
         </span>
       ))}
@@ -90,13 +92,6 @@ function BlogPost() {
     })();
     return () => { cancelled = true; };
   }, [apiFetch, post?._id]);
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '';
-    return new Date(dateStr).toLocaleDateString(undefined, {
-      year: 'numeric', month: 'long', day: 'numeric'
-    });
-  };
 
   if (loading) return <div className="blog-loading">{t('blog.loading')}</div>;
   if (error || !post) return (
@@ -192,7 +187,7 @@ function BlogPost() {
         <header className="blog-article-header">
           <h1>{post.title}</h1>
           <div className="blog-article-meta">
-            <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
+            <time dateTime={post.publishedAt}>{formatDate(post.publishedAt, { year: 'numeric', month: 'long', day: 'numeric' })}</time>
             {post.author && (
               <span className="blog-article-author">
                 {t('blog.by')} {post.author.username}

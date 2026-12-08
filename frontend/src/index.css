@@ -85,6 +85,31 @@
   /* Fonts */
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Type scale: six sizes. Pages do not use these steps directly; they use
+     the roles below. */
+  --font-size-100: 0.75rem;   /* 12px */
+  --font-size-200: 0.875rem;  /* 14px */
+  --font-size-300: 1rem;      /* 16px */
+  --font-size-400: 1.125rem;  /* 18px */
+  --font-size-500: 1.375rem;  /* 22px */
+  --font-size-600: 1.75rem;   /* 28px */
+
+  /* Text roles, each one `font` shorthand: weight, size, line height and
+     family together, so they cannot drift apart. Use as
+     `font: var(--text-meta);`. The shorthand resets font-variant-numeric,
+     so a `font-variant-numeric: tabular-nums;` goes after the `font:` line.
+     Three weights only: 400, 500 and 600. */
+  --text-caption: 400 var(--font-size-100)/1.4 var(--font-body);
+  --text-badge: 600 var(--font-size-100)/1.2 var(--font-body);
+  --text-label: 600 var(--font-size-100)/1.4 var(--font-body);  /* with .section-label: uppercase, 0.06em */
+  --text-meta: 400 var(--font-size-200)/1.4 var(--font-body);   /* with color: var(--color-text-muted) */
+  --text-ui: 500 var(--font-size-200)/1.4 var(--font-body);
+  --text-body: 400 var(--font-size-300)/1.5 var(--font-body);
+  --text-title: 600 var(--font-size-400)/1.3 var(--font-body);
+  --text-h2: 600 var(--font-size-500)/1.25 var(--font-heading);
+  --text-h1: 600 var(--font-size-600)/1.25 var(--font-heading);
 
   /* Transitions */
   --transition-fast: 0.15s ease;
@@ -243,6 +268,14 @@
   box-sizing: border-box;
 }
 
+/* Keep room for the scrollbar on every page, so a short page and a long one
+   centre their content in the same place and the layout does not shift
+   sideways when you move between them. Overlay scrollbars (phones, macOS by
+   default) take no room, so nothing changes there. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   font-family: var(--font-body);
@@ -263,21 +296,67 @@ h1, h2, h3 {
 }
 
 h1 {
-  font-size: 1.75rem;
-  font-weight: 600;
+  font: var(--text-h1);
   margin: 0 0 1rem 0;
 }
 
 h2 {
-  font-size: 1.35rem;
-  font-weight: 600;
+  font: var(--text-h2);
   margin: 0 0 1rem 0;
 }
 
+/* h3 keeps the heading family: it heads a block inside a section, and is
+   sized one step under h2. */
 h3 {
-  font-size: 1.1rem;
+  font-size: var(--font-size-400);
   font-weight: 600;
   margin: 0 0 0.5rem 0;
+}
+
+/* Small uppercase label above a group of fields or a card section. */
+.section-label {
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+/* A row of short facts with a middle dot between them: producer · vintage.
+   The dot is generated before every item but the first, so a missing item
+   takes its dot with it. When the row wraps, the item that starts the new
+   line would start with a dot; instead the row is pulled left by the width
+   of one dot and that strip is clipped, so the dot at the start of a line is
+   cut off and no line ends or starts with one. The first item takes the
+   width back, so the text lines up with its neighbours. Needs the items as
+   direct children; the row wraps as flex. A page rule that sets the
+   `margin` shorthand on the row undoes the pull: set margin-top and
+   margin-bottom instead. The empty alt text keeps screen
+   readers from announcing the dot; the plain line before it is the fallback
+   for browsers without the alt-text syntax. The dot's width is in rem, not
+   em: an em would resolve against each item's own font size, so a smaller
+   item after a larger one (a region after the vintage) got a narrower dot
+   than the pull, and the clip cut its first letter. Use it for short facts
+   on cards. A line of text whose items can be long (wine names, shops,
+   pairings) joins them with DOT from utils/dot.js instead: a long item then
+   wraps on and the next follows it, where .dot-list would start a new line. */
+.dot-list {
+  --dot-list-dot: 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.35rem;
+  margin-left: calc(-1 * var(--dot-list-dot));
+  clip-path: inset(-0.5em -0.5em -0.5em var(--dot-list-dot));
+}
+
+.dot-list > :first-child {
+  margin-left: var(--dot-list-dot);
+}
+
+.dot-list > * + *::before {
+  content: '·';
+  content: '·' / '';
+  display: inline-block;
+  width: var(--dot-list-dot);
 }
 
 p {
@@ -334,10 +413,10 @@ a:hover {
   text-decoration: none;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
+  min-height: 44px;
   margin-bottom: 0.75rem;
-  font-size: 0.9rem;
-  font-weight: 500;
+  font: var(--text-ui);
   padding: 0.25rem 0;
   transition: color var(--transition-fast);
 }
@@ -371,7 +450,7 @@ a:hover {
 .producer {
   color: var(--color-text-secondary);
   margin: 0;
-  font-size: 0.9rem;
+  font: var(--text-meta);
 }
 
 /* ── Filters bar ── */
@@ -432,8 +511,19 @@ a:hover {
 
 /* ── Mobile overrides ── */
 @media (max-width: 768px) {
-  h1 {
-    font-size: 1.4rem;
+  /* iOS zooms the page in when a field under 16px gets focus. Pages size
+     their fields with class rules that outrank the plain input rule above,
+     so on a phone the floor is set here, once, for every text field, select
+     and text area. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* The one place a text role changes size on a phone. */
+  :root {
+    --text-h1: 600 var(--font-size-500)/1.25 var(--font-heading);
   }
 
   .page-header {

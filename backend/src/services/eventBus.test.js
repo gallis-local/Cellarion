@@ -112,6 +112,30 @@ describe('emit (debounce + coalesce)', () => {
     expect(ok.written).toHaveLength(1);
     expect(ended.written).toHaveLength(0);
   });
+
+  test('a stream whose client stopped reading is destroyed once more than MAX_UNREAD_BYTES wait in it; a reading one is not', () => {
+    const stalled = mockRes();
+    stalled.writableLength = eventBus.MAX_UNREAD_BYTES - 10; // the client has read nothing for a long time
+    stalled.write = function write(frame) { this.written.push(frame); this.writableLength += frame.length; };
+    stalled.destroy = jest.fn(function destroy() { this.destroyed = true; });
+    const reading = mockRes();
+    reading.writableLength = 0;
+    reading.destroy = jest.fn();
+    eventBus.register('u1', stalled);
+    eventBus.register('u1', reading);
+
+    eventBus.emit('u1', 'stats_changed', { reason: 'bottle.add' });
+    jest.advanceTimersByTime(eventBus.DEBOUNCE_MS);
+    // Destroyed, not ended: an end would wait for the client to read.
+    expect(stalled.destroy).toHaveBeenCalledTimes(1);
+    expect(stalled.writableEnded).toBe(false);
+    expect(reading.destroy).not.toHaveBeenCalled();
+
+    eventBus.emit('u1', 'stats_changed', { reason: 'bottle.add' });
+    jest.advanceTimersByTime(eventBus.DEBOUNCE_MS);
+    expect(stalled.written).toHaveLength(1);
+    expect(reading.written).toHaveLength(2);
+  });
 });
 
 describe('caps', () => {
@@ -136,6 +160,19 @@ describe('caps', () => {
     }
     expect(eventBus.register('one-more', mockRes())).toEqual({ ok: false, reason: 'global_cap' });
     expect(eventBus.streamCounts().total).toBe(eventBus.MAX_STREAMS_GLOBAL);
+  });
+
+  test('the streams another store holds open count toward the global cap', () => {
+    let lightStreams = eventBus.MAX_STREAMS_GLOBAL - 1;
+    eventBus.addStreamCounter(() => lightStreams);
+    expect(eventBus.streamsInUse()).toBe(eventBus.MAX_STREAMS_GLOBAL - 1);
+    expect(eventBus.register('u1', mockRes()).ok).toBe(true);
+    expect(eventBus.streamsInUse()).toBe(eventBus.MAX_STREAMS_GLOBAL);
+    expect(eventBus.register('u2', mockRes())).toEqual({ ok: false, reason: 'global_cap' });
+    // They are not a user's streams: the per-user count is the bus's own.
+    expect(eventBus.streamCounts()).toEqual({ total: 1, users: 1 });
+    lightStreams -= 1;
+    expect(eventBus.register('u2', mockRes()).ok).toBe(true);
   });
 
   test('unregister frees capacity and cleans up per-user state', () => {

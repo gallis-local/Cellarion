@@ -4,6 +4,8 @@ import { bottleNoticeName } from './BottleUndoNotice';
 import { glassesLeft, drinkByDate, freshnessStatus } from '../utils/openBottle';
 import { useBackHere } from '../utils/useBackHere';
 import './OpenNowStrip.css';
+import { formatDate } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 /**
  * "Open now" at the top of the cellar's bottle list: every bottle in view
@@ -13,11 +15,11 @@ import './OpenNowStrip.css';
  * Renders nothing when no bottle is open.
  */
 export default function OpenNowStrip({ bottles }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const backHere = useBackHere('cellar');
   if (!Array.isArray(bottles) || bottles.length === 0) return null;
 
-  const dateFmt = (d) => d.toLocaleDateString(i18n.language || undefined, { month: 'short', day: 'numeric' });
+  const dateFmt = (d) => formatDate(d, { month: 'short', day: 'numeric' });
 
   return (
     <section className="open-now" aria-labelledby="open-now-title">
@@ -43,7 +45,7 @@ export default function OpenNowStrip({ bottles }) {
                       glasses: glassesLeft(b),
                       date: deadline ? dateFmt(deadline) : '',
                     })}
-                  {b.cellarName ? ` · ${b.cellarName}` : ''}
+                  {b.cellarName ? `${DOT}${b.cellarName}` : ''}
                 </span>
               </Link>
             </li>

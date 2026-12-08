@@ -37,7 +37,8 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  * (GET /api/openapi.json, cellarion.app/developers); openapi/allowlist.test.js
  * fails when a rule here and the document disagree.
  *
- * Scopes (docs/ha-push-events.md §3; climate: docs/climate-monitoring.md):
+ * Scopes (docs/ha-push-events.md §3; climate: docs/climate-monitoring.md;
+ * lights: docs/cellar-lights.md):
  *   read    — the GETs the Home Assistant integration uses: stats, cellars,
  *             bottles, notifications, the rack list (summary form only),
  *             the SSE event stream, the inventory, and /auth/whoami
@@ -46,10 +47,16 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *             Context Protocol endpoint, whose per-tool authorization is
  *             enforced inside the MCP registry (a read token sees read tools).
  *   consume — POST /api/bottles/:id/consume only.
- *   write   — moving a bottle: to another cellar, into a rack slot, out of
- *             one. Every other write is an MCP write tool behind POST /api/mcp.
+ *   write   — adding bottles (POST /api/bottles and /api/bottles/bulk-add;
+ *             services/apiBottleAdd) and moving one: to another cellar, into
+ *             a rack slot, out of one.
+ *             Every other write is an MCP write tool behind POST /api/mcp.
  *   climate — POST /api/climate/ingest only: the sensor-device credential.
  *             A leaked device token can post readings and nothing else.
+ *   lights  — a light controller's credential (models/LightController):
+ *             its stream, its frame and its status report
+ *             (routes/lightsDevice.js), nothing else. The controller itself
+ *             is managed from a signed-in session under /api/lights.
  */
 const SCOPE_ALLOWLIST = {
   read: [
@@ -106,6 +113,14 @@ const SCOPE_ALLOWLIST = {
     // reaches (move_bottle, place_bottle, unplace_bottle), so these rules give
     // a token no power it lacked. Database writes only — never AI money.
     { method: 'POST', pattern: /^\/api\/bottles\/[a-f0-9]{24}\/move$/ },
+    // Adding bottles, one or up to BULK_ADD_MAX in a call — exact-anchored,
+    // so the bulk edits (/bulk), the import and every other POST under
+    // /api/bottles stay unreachable. The MCP twins are add_bottle and
+    // bulk_add. Both routes answer each bottle through services/apiBottleAdd:
+    // a token's documented fields only, the wines it creates held for a
+    // curator's check and capped per day, no AI money (services/apiNewWines).
+    { method: 'POST', pattern: /^\/api\/bottles$/ },
+    { method: 'POST', pattern: /^\/api\/bottles\/bulk-add$/ },
     { method: 'PUT', pattern: /^\/api\/racks\/[a-f0-9]{24}\/slots\/\d{1,9}$/ },
     { method: 'DELETE', pattern: /^\/api\/racks\/[a-f0-9]{24}\/slots\/\d{1,9}$/ },
     // MCP endpoint — every other write is an MCP write tool; per-tool authz
@@ -117,15 +132,29 @@ const SCOPE_ALLOWLIST = {
   climate: [
     { method: 'POST', pattern: /^\/api\/climate\/ingest$/ },
   ],
+  // Exact-anchored: a leaked controller token reads what that controller
+  // shows and describes it, and can never reach a cellar.
+  lights: [
+    { method: 'GET', pattern: /^\/api\/lights\/stream$/ },
+    { method: 'GET', pattern: /^\/api\/lights\/frame$/ },
+    { method: 'POST', pattern: /^\/api\/lights\/status$/ },
+  ],
 };
 
 /**
  * Endpoints under the allowed prefixes that tokens must NOT reach, checked
  * before the scope rules. The read prefixes cover the wine-data GETs the HA
- * integration uses, but three sub-paths under them carry a different class of
+ * integration uses, but four sub-paths under them carry a different class of
  * data than "the caller's wine data":
  *   - /api/cellars/:id/audit    — audit log incl. collaborator IPs and emails
  *   - /api/cellars/:id/members  — collaborator emails
+ *   - /api/cellars/:id/lights   — the cellar's light controllers and what they
+ *                                 show (routes/cellarLights.js): signed-in
+ *                                 sessions only, while the deprecated read
+ *                                 rule (config/apiDeprecations) still admits
+ *                                 every GET under /api/cellars; a token
+ *                                 reaches the same service through MCP
+ *                                 (mcp/tools/lights.js) by its scopes
  *   - /api/bottles/import/*     — the import subsystem (a separate router
  *                                 mounted under the /api/bottles prefix)
  * When adding a new sub-route under /api/cellars or /api/bottles, ask whether
@@ -134,6 +163,7 @@ const SCOPE_ALLOWLIST = {
 const TOKEN_EXCLUSIONS = [
   /^\/api\/cellars\/[^/]+\/audit(\/|$)/,
   /^\/api\/cellars\/[^/]+\/members(\/|$)/,
+  /^\/api\/cellars\/[^/]+\/lights(\/|$)/,
   /^\/api\/bottles\/import(\/|$)/,
 ];
 

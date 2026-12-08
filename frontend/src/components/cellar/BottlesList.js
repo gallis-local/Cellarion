@@ -12,6 +12,7 @@ import { bottleNoticeName } from '../BottleUndoNotice';
 import { CARD_FIELDS, cardDetails, readCardFields, storeCardFields } from '../../utils/cardDetails';
 import { summarizeSelection } from '../../utils/bulkSelection';
 import { formatVintage } from '../../utils/vintage';
+import { DOT } from '../../utils/dot';
 
 // Lazy: each dialog is loaded when its action is first used.
 const MoveBottleModal = lazy(() => import('../MoveBottleModal'));
@@ -42,6 +43,9 @@ const BULK_ACTIONS = [
   { key: 'delete',   icon: '🗑️', label: 'bulk.deleteAction', danger: true },
 ];
 
+// The bottles of one list entry: a group's, or the one bottle's.
+export const listItemBottleIds = (item) => (Array.isArray(item?.bottles) ? item.bottles.map(b => b._id) : [item._id]);
+
 // The bottle list of the cellar page, in the list view or the card view.
 // `multi` = cross-cellar view: each bottle carries its own `cellar` id +
 // `cellarName` so it links to and is badged with the right cellar. Items are
@@ -49,8 +53,9 @@ const BULK_ACTIONS = [
 // span two cellars — with a flat-bottle fallback for ungrouped responses.
 // `canBulkMove` (owner or editor of this one cellar) enables select mode and
 // its bulk actions, `canAddToList` (owner) the ones marked ownerOnly; `onBulkDone` refreshes the parent's list, stats and racks after
-// one; `onSelectModeChange` tells the parent to hide the FAB meanwhile.
-export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadingMore, onLoadMore, multi = false, rackKnown = false, placesKnown = false, canBulkMove = false, canAddToList = false, canConsume = false, onBulkDone, onSelectModeChange, onTakenOut }) {
+// one; `onSelectModeChange` tells the parent to hide the FAB meanwhile, and
+// `onSelectionChange` which bottles are ticked (null outside select mode).
+export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadingMore, onLoadMore, multi = false, rackKnown = false, placesKnown = false, canBulkMove = false, canAddToList = false, canConsume = false, onBulkDone, onSelectModeChange, onSelectionChange, onTakenOut }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -112,7 +117,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkAction, setBulkAction] = useState(null); // a BULK_ACTIONS key, or null
-  const idsOf = (item) => (Array.isArray(item?.bottles) ? item.bottles.map(b => b._id) : [item._id]);
+  const idsOf = listItemBottleIds;
   // Long-press on a card: enter select mode with that card already ticked.
   const enterSelectWith = (ids) => {
     if (!canBulkMove) return;
@@ -139,6 +144,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
   }, [canBulkMove, cellarId]);
   const selectableNow = selectMode && canBulkMove;
   useEffect(() => { onSelectModeChange?.(selectableNow); }, [selectableNow, onSelectModeChange]);
+  useEffect(() => { onSelectionChange?.(selectableNow ? [...selectedIds] : null); }, [selectableNow, selectedIds, onSelectionChange]);
 
   const setView = (mode) => {
     setViewMode(mode);
@@ -244,7 +250,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
         <button
           className={`view-toggle-btn ${viewMode === 'list' ? 'active' : ''}`}
           onClick={() => setView('list')}
-          aria-label="List view"
+          aria-label={t('cellarDetail.listView', 'List view')}
           aria-pressed={viewMode === 'list'}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
@@ -252,7 +258,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
         <button
           className={`view-toggle-btn ${viewMode === 'card' ? 'active' : ''}`}
           onClick={() => setView('card')}
-          aria-label="Card view"
+          aria-label={t('cellarDetail.cardView', 'Card view')}
           aria-pressed={viewMode === 'card'}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
@@ -372,7 +378,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
             return (
               <Fragment key={item.key}>
                 <div className="bottle-group-bar">
-                  <span><strong>{wineName}</strong> · {formatVintage(rep.vintage || 'NV', t)} · {t('cellarDetail.groupBottleCount', { count: item.count })}</span>
+                  <span><strong>{wineName}</strong>{DOT}{formatVintage(rep.vintage || 'NV', t)}{DOT}{t('cellarDetail.groupBottleCount', { count: item.count })}</span>
                   <button type="button" className="bottle-group-collapse" onClick={() => toggleGroup(item.key)}>
                     {t('cellarDetail.collapseGroup')}
                   </button>

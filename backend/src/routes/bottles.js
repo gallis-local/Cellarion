@@ -1,6 +1,6 @@
 const express = require('express');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
-const { idempotency } = require('../middleware/idempotency');
+const { idempotency, releaseKey } = require('../middleware/idempotency');
 const { requireBottleAccess } = require('../middleware/bottleAccess');
 const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
@@ -40,6 +40,8 @@ const {
 // (or resolved) INSIDE the bottle create, never before it. Shared with the
 // wishlist route; findOrCreateWine itself is lazy-required inside the service.
 const { resolveOrMintWine } = require('../services/wineCommit');
+// A token's add, alone here or many at once (routes/bottlesBulk.js bulk-add).
+const { apiBottleInput, addApiBottle } = require('../services/apiBottleAdd');
 const { applyOtherCategoryAfterAdd } = require('../services/nonWineOps');
 const { MOVE_MIN_ROLE, findMoveDestination, moveBottleToCellar } = require('../services/rackOps');
 const { getDataVersion } = require('../services/dataVersion');
@@ -81,8 +83,8 @@ const MAX_CUSTOM_FIELDS = 20;
 
 // All routes require authentication
 router.use(requireAuth);
-// Writes sent with an Idempotency-Key (the offline queue) apply at most once;
-// without the header nothing changes.
+// Writes sent with an Idempotency-Key (the offline queue, API clients) apply
+// at most once; without the header nothing changes.
 router.use(idempotency);
 
 // GET /api/bottles — the bottles in the cellars the user owns, narrowed, sorted
@@ -185,9 +187,21 @@ router.get('/', async (req, res) => {
 // { candidates } and creates NOTHING — the client re-submits with either an
 // existing wineDefinition id or newWine + confirmCreate:true. The candidates
 // have the shape the step-1 lookup (POST /api/wines/find-or-create) answers.
+//
+// With a personal API token this is the documented addBottle operation
+// (openapi/document.js): a program sends the documented fields only, a wine it
+// creates is stamped 'api' and waits for a curator's check, today's allowance
+// of new wines applies, no AI or embedding call is made, and the answer has
+// its own documented shape. services/apiBottleAdd adds it, as it adds each
+// bottle of the bulk add; the rules live in services/apiNewWines.
 router.post('/', requireNonDemo, async (req, res) => {
   try {
-    const { cellar, wineDefinition, newWine, price, personalData: customFields } = req.body;
+    const { cellar, wineDefinition, price } = req.body;
+    const viaApi = !!req.apiToken;
+    const apiInput = viaApi ? apiBottleInput(req.body) : null;
+    const newWine = viaApi ? apiInput.newWine : req.body.newWine;
+    const fields = viaApi ? apiInput.fields : req.body;
+    const customFields = req.body.personalData;
 
     if (!cellar || (!wineDefinition && !newWine)) {
       return res.status(400).json({ error: 'Cellar and a wine (wineDefinition or newWine) are required' });
@@ -195,6 +209,9 @@ router.post('/', requireNonDemo, async (req, res) => {
     if (wineDefinition && newWine) {
       return res.status(400).json({ error: 'Provide wineDefinition or newWine, not both' });
     }
+    // The rest of what a program may get wrong before anything is read (a
+    // size Cellarion cannot read).
+    if (viaApi && apiInput.error) return res.status(400).json({ error: apiInput.error });
 
     // Access + existence checks stay on the route — the shared service takes
     // ACCESS-CHECKED docs (same contract as the MCP tools). Soft-deleted
@@ -202,7 +219,7 @@ router.post('/', requireNonDemo, async (req, res) => {
     // everywhere (all cellar lists filter deletedAt) and effectively lost.
     // Cellar access is checked BEFORE any registry work, so a viewer (or a
     // stranger) can never mint a wine through a cellar they cannot add to.
-    if (!mongoose.isValidObjectId(cellar)) {
+    if (!isValidId(cellar)) {
       return res.status(400).json({ error: 'Invalid cellar ID' });
     }
     const cellarDoc = await Cellar.findById(cellar);
@@ -214,9 +231,17 @@ router.post('/', requireNonDemo, async (req, res) => {
       return res.status(403).json({ error: 'Not authorized to add bottles to this cellar' });
     }
 
+    if (viaApi) {
+      const out = await addApiBottle(cellarDoc, apiInput, req);
+      // Nothing was written: the same request may come back with its key.
+      if (out.freesKey) await releaseKey(req);
+      if (out.retryAfterS) res.set('Retry-After', String(out.retryAfterS));
+      return res.status(out.status).json(out.body);
+    }
+
     let wineDoc;
     if (wineDefinition) {
-      if (!mongoose.isValidObjectId(wineDefinition)) {
+      if (!isValidId(wineDefinition)) {
         return res.status(400).json({ error: 'Invalid wine definition ID' });
       }
       // Visible-to-this-user (services/wineVisibility). The CREATOR clause is
@@ -234,20 +259,24 @@ router.post('/', requireNonDemo, async (req, res) => {
       // vintage/rating/notes 400 after resolveOrMintWine would leave the
       // exact orphan mint-at-commit exists to prevent. Checks-only — addBottle
       // still validates and resolves values itself below.
-      const preCheck = validateBottleCommitFields(req.body);
+      const preCheck = validateBottleCommitFields(fields);
       if (preCheck.error) {
         return res.status(preCheck.error.status).json({ error: preCheck.error.message });
       }
       // Mint-at-commit: validation caps, dedup/soft-zone, wine.create audit
-      // (via 'ui'/'ai' per newWine.source) and IndexNow all live in the shared
-      // service — one implementation with POST /api/wishlist's newWine branch.
+      // (via 'ui'/'ai' per newWine.source) and IndexNow all live in the
+      // shared service — one implementation with POST /api/wishlist's newWine
+      // branch and the token's add (services/apiBottleAdd).
       const minted = await resolveOrMintWine(newWine, req);
       if (minted.error) {
         return res.status(minted.error.status).json({ error: minted.error.message });
       }
       if (minted.candidates) {
         // Nothing was created — a multi-bottle client submit stops on the
-        // FIRST bottle, so the whole batch waits on the user's answer.
+        // FIRST bottle, so the whole batch waits on the user's answer. The
+        // answer is not kept against an Idempotency-Key: the bottle comes
+        // again with the chosen wine, and may come with the same key.
+        await releaseKey(req);
         return res.status(200).json({ candidates: minted.candidates });
       }
       wineDoc = minted.wine;
@@ -257,7 +286,7 @@ router.post('/', requireNonDemo, async (req, res) => {
     // validation, defaults, priceSetAt + FX snapshot, journey seed, migration
     // helpers (dateAdded / addToHistory), indexing, vintage-profile seed,
     // audit and the gated AI side effects all live in bottleOps.addBottle.
-    const result = await addBottle(cellarDoc, wineDoc, req.body, req);
+    const result = await addBottle(cellarDoc, wineDoc, fields, req, { via: 'ui' });
     if (result.error) return res.status(result.error.status).json({ error: result.error.message });
     const { bottle } = result;
     // The Other category on a record the registry already had as wine: the
@@ -650,6 +679,8 @@ router.put('/:id/consumed-rating', requireBottleAccess('editor'), async (req, re
     }
 
     const { rating, ratingScale, note } = req.body;
+    // The change log reads { from, to } per field, like every other bottle edit.
+    const before = { consumedRating: bottle.consumedRating ?? null, consumedNote: bottle.consumedNote || null };
 
     if (rating !== undefined) {
       const { rating: resolved, ratingScale: resolvedScale, error: ratingError } = resolveRating(rating, ratingScale);
@@ -668,9 +699,12 @@ router.put('/:id/consumed-rating', requireBottleAccess('editor'), async (req, re
     await bottle.save();
     await bottle.populate(WINE_POPULATE);
 
+    const changes = {};
+    if (rating !== undefined) changes.consumedRating = { from: before.consumedRating, to: bottle.consumedRating ?? null };
+    if (note !== undefined) changes.consumedNote = { from: before.consumedNote, to: bottle.consumedNote || null };
     logAudit(req, 'bottle.update',
       { type: 'bottle', id: bottle._id, cellarId: bottle.cellar },
-      { changes: { consumedRating: rating, consumedNote: note !== undefined } }
+      { changes }
     );
 
     res.json({ bottle });

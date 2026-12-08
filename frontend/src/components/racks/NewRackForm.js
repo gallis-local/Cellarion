@@ -90,6 +90,9 @@ export default function NewRackForm({ newRack, setNewRack, onTypeChange, onSubmi
   return (
     <form className="card new-rack-form" onSubmit={onSubmit}>
       <h3>{t('racks.newRackTitle')}</h3>
+      <p className="new-rack-intro">
+        {t('racks.newRackIntro', 'A rack is one piece of furniture: a wine rack, a shelf unit or a wine cabinet. Each place in it holds its own bottles, so one rack holds many different wines.')}
+      </p>
 
       <RackTypeSelector value={newRack.type} onChange={onTypeChange} />
       {dims.showWall && (
@@ -166,7 +169,7 @@ export default function NewRackForm({ newRack, setNewRack, onTypeChange, onSubmi
                 });
               }}
             />
-            <small style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
+            <small className="rack-field-hint">
               {t('racks.doubleHeightRowsHelp', 'Rows with headroom for bottles resting on top')}
             </small>
           </div>
@@ -185,7 +188,7 @@ export default function NewRackForm({ newRack, setNewRack, onTypeChange, onSubmi
               />
               {' '}{t('racks.hexFlipLabel', 'Flip rows (short row on top)')}
             </label>
-            <small style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
+            <small className="rack-field-hint">
               {t('racks.hexFlipHelp', 'By default the top row is full width. Enable this to mirror the rows top-to-bottom.')}
             </small>
           </div>
@@ -204,7 +207,7 @@ export default function NewRackForm({ newRack, setNewRack, onTypeChange, onSubmi
               />
               {' '}{t('racks.hexEqualRowsLabel', 'Equal rows (staggered)')}
             </label>
-            <small style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
+            <small className="rack-field-hint">
               {t('racks.hexEqualRowsHelp', 'Every row holds the full number of columns, offset by half a bottle — like the top and bottom shelves of many wine fridges.')}
             </small>
           </div>
@@ -243,6 +246,9 @@ export default function NewRackForm({ newRack, setNewRack, onTypeChange, onSubmi
               value={newRack.typeConfig?.bottlesPerCell || 1}
               onCommit={bottlesPerCell => setNewRack({ ...newRack, typeConfig: { ...newRack.typeConfig, bottlesPerCell } })}
             />
+            <small className="new-rack-help">
+              {t('racks.bottlesPerCellHelp', 'How many bottles share one place, for example a bin that holds 6.')}
+            </small>
           </div>
         )}
 

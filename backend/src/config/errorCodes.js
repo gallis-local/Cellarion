@@ -33,9 +33,12 @@ const ERROR_CODES = {
   username_invalid: 'Username must be 3–30 characters and use only letters, numbers, dots, underscores, or hyphens.',
   consent_required: 'You must accept the privacy policy and consent to data processing to register',
   REGISTRATION_REJECTED: 'Registration failed. Please check your details and try again.',
+  password_signup_disabled: 'Password sign-up is disabled on this server.',
   // Email confirmation and password reset
   verification_token_invalid: 'Invalid or expired verification token',
   reset_token_invalid: 'Invalid or expired reset token',
+  // The public demo
+  demo_disabled: 'The demo is switched off on this server.',
   // Wishlist
   wishlist_shop_url_invalid: 'The shop link must be a web address (http:// or https://)',
   // Offering wines made on a self-hosted install to the shared registry
@@ -51,6 +54,40 @@ const ERROR_CODES = {
   blog_translation_exists: 'The original already has a translation in this language.',
   blog_original_has_translations: 'This post has translations of its own, so it cannot be a translation.',
   blog_language_taken_by_translation: 'A translation of this post is already in that language.',
+  // Confirming an action with the account password
+  password_confirmation_required: 'Password confirmation is required',
+  password_incorrect: 'Password is incorrect',
+  // Cellar lights: light controllers
+  lights_controller_name_invalid: 'A light controller needs a name of at most {{max}} characters.',
+  lights_controller_limit: 'You can have at most {{max}} light controllers. Remove one first.',
+  lights_cellar_not_found: 'That cellar was not found, or you may not edit it.',
+  lights_controller_not_found: 'Light controller not found',
+  lights_controller_not_connected: 'The light controller is not connected right now.',
+  // Cellar lights: the device routes (/api/lights/stream, /frame, /status)
+  lights_device_token_required: 'This route is for a light controller: send its own token.',
+  lights_status_invalid: 'The status report does not fit the protocol.',
+  lights_streams_full: 'The server cannot take another live connection right now. Try again in a minute.',
+  // Cellars
+  cellar_not_found: 'Cellar not found',
+  // Racks
+  rack_not_found: 'Rack not found',
+  // Cellar lights: a rack's light map and its set-up (/api/racks/:id/light-map)
+  lights_rack_not_supported: 'Lights cannot be set up for this kind of rack yet. They work with grid racks and with shelves that hold one bottle in each place.',
+  lights_map_edit_denied: 'Only an owner or an editor of the cellar can set up its lights.',
+  lights_controller_not_here: "That light controller is not placed in this rack's cellar.",
+  lights_map_not_yours: 'Another member set up the lights of this rack with their own light controller. Only they can change them.',
+  lights_map_not_found: 'This rack has no light map.',
+  lights_map_invalid: 'The light map is not complete, or it does not fit the rack.',
+  lights_map_past_strip: 'Row {{row}} goes past the end of the strip, which has {{count}} LEDs.',
+  lights_map_row_too_short: 'Row {{row}} needs at least one LED for each place between its first and its last LED.',
+  lights_map_leds_too_wide: 'The places of row {{row}} are too close together for {{count}} LEDs each. Choose fewer LEDs for each bottle.',
+  lights_map_rows_overlap: 'Rows {{row}} and {{otherRow}} use the same LEDs.',
+  lights_map_overlaps_rack: 'Row {{row}} uses LEDs that the lights of {{rack}} already use on the same strip.',
+  lights_suggest_needs_rows: 'Mark the first and the last LED of rows 1 and 2 first.',
+  lights_probe_led_invalid: 'Choose an LED from 0 to {{max}}.',
+  lights_probe_place_not_mapped: 'Place {{place}} is not in a row whose LEDs are marked yet.',
+  // Cellar lights: what a cellar's lights show (/api/cellars/:id/lights/scene)
+  lights_scene_invalid: 'The lights cannot show that. Check what was asked for and try again.',
 };
 
 /** The JSON body of a coded error, with `fields` filled into the sentence and sent along. */

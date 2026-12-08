@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import InactiveAccountsPanel from './InactiveAccountsPanel';
 import { adminGetRateLimits, adminSaveRateLimits, adminGetContactEmail, adminSaveContactEmail, adminGetNewMemberEmails, adminSaveNewMemberEmails } from '../../api/admin';
+import { formatDateTime } from '../../utils/appLocale';
 
 const INPUT_STYLE = {
   width: 90,
@@ -229,8 +230,10 @@ function McpLimitsPanel({ apiFetch, config, defaults, error }) {
 
 // Registry lockdown (L4) and Registry Bridge quotas. The distinct-wines cap is
 // what tells a person browsing from a copier (limiters can't); the bridge
-// group is what one self-hosted install may do per key per UTC day. PATCHes
-// only { registryRead, bridge } — the backend merges field by field.
+// group is what one self-hosted install may do per key per UTC day; apiWines
+// is how many registry wines one member's API token may create per UTC day.
+// PATCHes only { registryRead, bridge, apiWines } — the backend merges field
+// by field.
 function RegistryLimitsPanel({ apiFetch, config, defaults, error }) {
   const [form,   setForm]   = useState(null);
   const [saving, setSaving] = useState(false);
@@ -240,6 +243,7 @@ function RegistryLimitsPanel({ apiFetch, config, defaults, error }) {
     if (config) {
       const rr = config.registryRead || {}; const drr = defaults?.registryRead || {};
       const b = config.bridge || {};        const db = defaults?.bridge || {};
+      const aw = config.apiWines || {};     const daw = defaults?.apiWines || {};
       setForm({
         anonymousDailyDistinct: String(rr.anonymousDailyDistinct ?? drr.anonymousDailyDistinct ?? ''),
         memberAlertDistinct:    String(rr.memberAlertDistinct    ?? drr.memberAlertDistinct    ?? ''),
@@ -248,11 +252,18 @@ function RegistryLimitsPanel({ apiFetch, config, defaults, error }) {
         changeChecks:   String(b.changeChecks   ?? db.changeChecks   ?? ''),
         contributions:  String(b.contributions  ?? db.contributions  ?? ''),
         burstPerMinute: String(b.burstPerMinute ?? db.burstPerMinute ?? ''),
+        apiWinesDailyMax: String(aw.dailyMax ?? daw.dailyMax ?? ''),
       });
     }
   }, [config, defaults]);
 
   const save = async () => {
+    // Number('') is 0, and 0 is a real setting here (the API creates no
+    // wines): an empty field must not save it.
+    if (String(form.apiWinesDailyMax).trim() === '') {
+      setMsg({ ok: false, text: 'Enter the number of new wines through the API (0 = none)' });
+      return;
+    }
     setSaving(true); setMsg(null);
     try {
       const res = await adminSaveRateLimits(apiFetch, {
@@ -267,6 +278,7 @@ function RegistryLimitsPanel({ apiFetch, config, defaults, error }) {
           contributions: Number(form.contributions),
           burstPerMinute: Number(form.burstPerMinute),
         },
+        apiWines: { dailyMax: Number(form.apiWinesDailyMax) },
       });
       if (!res.ok) { const d = await res.json(); setMsg({ ok: false, text: d.error || 'Save failed' }); }
       else setMsg({ ok: true, text: 'Saved — takes effect on the next request' });
@@ -344,6 +356,15 @@ function RegistryLimitsPanel({ apiFetch, config, defaults, error }) {
         defaultValue={defaults?.bridge?.burstPerMinute}
         onChange={set('burstPerMinute')}
         min={5} max={10000}
+      />
+      <NumberField
+        label="New wines through the API"
+        unit="wines / day / member"
+        hint="a program adding bottles with a personal token; its new wines wait for a curator's check. 0 = the API creates no wines"
+        value={form.apiWinesDailyMax}
+        defaultValue={defaults?.apiWines?.dailyMax}
+        onChange={set('apiWinesDailyMax')}
+        min={0} max={100000}
       />
     </PanelShell>
   );
@@ -667,7 +688,7 @@ export function NewMemberEmailsPanel({ apiFetch }) {
             <div className="sa-kv-row">
               <span className="sa-kv-key">Status</span>
               <span>{state.enabled
-                ? `On since ${new Date(state.since).toLocaleString()}`
+                ? `On since ${formatDateTime(state.since)}`
                 : 'Off'}</span>
             </div>
             <div className="sa-kv-row">

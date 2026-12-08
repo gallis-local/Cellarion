@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -9,10 +9,19 @@ import { FRONT_PAGE_ALTERNATES, frontPagePath, frontPageLanguageSwitch } from '.
 import SEOHead from '../components/SEOHead';
 import DiscussionsFeedWidget from '../components/DiscussionsFeedWidget';
 import SITE_URL from '../config/siteUrl';
+import { getPublicSettings } from '../api/settings';
+import { messageForCode } from '../utils/friendlyError';
+import { readStored, writeStored, removeStored } from '../utils/safeStorage';
+import { isRunningInstalled } from '../utils/offlineMode';
 import './LandingPage.css';
 
 const LOGO_LIGHT = '/cellarion-logo-light.png';
 const LOGO_DARK  = '/cellarion-logo-dark.png';
+
+// Set once this server has said it offers no demo (GET /api/settings,
+// `demoOffered`), so the next visit opens without the demo button instead of
+// showing it until the settings arrive.
+const NO_DEMO_KEY = 'cellarion-no-demo';
 
 // `pageLanguage`: the language of this address — 'en' at "/", or one of
 // FRONT_PAGE_LANGUAGES at its own address, such as /fr (config/frontPages.js).
@@ -21,9 +30,18 @@ export default function LandingPage({ pageLanguage = 'en' }) {
   const { user, loading, demoLogin } = useAuth();
   const { theme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
+  // The installed app opens a member's cellar, not this page: only when this
+  // is the first page the app opened (React Router's first location has the
+  // key 'default'), so the logo inside the app still leads here, and only in
+  // the app running now, so the browser keeps the front page.
+  const [launchedInstalled] = useState(() => location.key === 'default' && isRunningInstalled());
   const [contactEmail, setContactEmail] = useState(null);
   const [demoStarting, setDemoStarting] = useState(false);
   const [demoError, setDemoError] = useState(null);
+  // The demo button shows unless this server says it offers no demo: a server
+  // that does not answer, or one that predates the setting, keeps it.
+  const [demoOffered, setDemoOffered] = useState(() => readStored(NO_DEMO_KEY) !== '1');
 
   // Start an ephemeral demo session and drop the visitor straight into a
   // populated cellar — the frictionless "try before you sign up" entry point.
@@ -36,9 +54,13 @@ export default function LandingPage({ pageLanguage = 'en' }) {
       navigate('/cellars');
     } else {
       setDemoStarting(false);
-      // Only surface a backend-issued message (e.g. "at capacity"); transport/
-      // proxy failures fall back to friendly localized copy — never raw error text.
-      setDemoError(res.serverIssued ? res.error : t('demo.startError'));
+      // The demo was switched off after this page opened: the button goes, the
+      // reason stays.
+      if (res.code === 'demo_disabled') setDemoOffered(false);
+      // A coded refusal reads in the visitor's language. Otherwise only a
+      // backend-issued message is shown (e.g. "at capacity"); transport/proxy
+      // failures fall back to friendly localized copy — never raw error text.
+      setDemoError(messageForCode({ code: res.code }, t) || (res.serverIssued ? res.error : t('demo.startError')));
     }
   };
 
@@ -84,11 +106,24 @@ export default function LandingPage({ pageLanguage = 'en' }) {
   }, [pageLanguage, user, loading, i18n]);
 
   useEffect(() => {
-    fetch('/api/settings')
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d?.contactEmail) setContactEmail(d.contactEmail); })
-      .catch(() => {});
+    const request = new AbortController();
+    getPublicSettings({ signal: request.signal })
+      .then((settings) => {
+        if (!settings) return;
+        if (settings.contactEmail) setContactEmail(settings.contactEmail);
+        const offered = settings.demoOffered !== false;
+        setDemoOffered(offered);
+        if (offered) removeStored(NO_DEMO_KEY);
+        else writeStored(NO_DEMO_KEY, '1');
+      })
+      .catch(() => { /* no answer: the page stays as it opened */ });
+    return () => request.abort();
   }, []);
+
+  // Replace, so Back from the cellar does not lead to the front page.
+  useEffect(() => {
+    if (launchedInstalled && !loading && user) navigate('/cellars', { replace: true });
+  }, [launchedInstalled, loading, user, navigate]);
 
   const lang = i18n.language?.split('-')[0] || 'en';
 
@@ -138,6 +173,10 @@ export default function LandingPage({ pageLanguage = 'en' }) {
       }
     ]
   };
+
+  // While the session is restored, and on the way to the cellar, show nothing
+  // rather than a flash of the front page.
+  if (launchedInstalled && (loading || user)) return null;
 
   return (
     <div className="landing">
@@ -192,14 +231,16 @@ export default function LandingPage({ pageLanguage = 'en' }) {
                 <Link to="/login?mode=register" className="btn-landing-primary btn-landing-large">
                   {t('landing.getStarted')}
                 </Link>
-                <button
-                  type="button"
-                  className="btn-landing-ghost btn-landing-large"
-                  onClick={handleTryDemo}
-                  disabled={demoStarting}
-                >
-                  {demoStarting ? t('demo.starting') : t('demo.tryDemo')}
-                </button>
+                {demoOffered && (
+                  <button
+                    type="button"
+                    className="btn-landing-ghost btn-landing-large"
+                    onClick={handleTryDemo}
+                    disabled={demoStarting}
+                  >
+                    {demoStarting ? t('demo.starting') : t('demo.tryDemo')}
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -304,8 +345,8 @@ export default function LandingPage({ pageLanguage = 'en' }) {
             {/* Help is public: the one way in for a visitor deciding whether
                 to sign up (the menus that link it are for members). */}
             <Link to="/help">{t('landing.footerHelp', 'Help')}</Link>
-            <Link to="/privacy">Privacy</Link>
-            <Link to="/terms">Registry terms</Link>
+            <Link to="/privacy">{t('legalLinks.privacy', 'Privacy')}</Link>
+            <Link to="/terms">{t('legalLinks.terms', 'Registry terms')}</Link>
             {contactEmail && (
               <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
             )}

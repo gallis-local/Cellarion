@@ -5,6 +5,8 @@ import PhotoCapture from '../components/PhotoCapture';
 import { requestImageFor } from '../utils/requestImage';
 import safeUrl from '../utils/safeUrl';
 import './WineRequests.css';
+import { formatDate } from '../utils/appLocale';
+import { DOT } from '../utils/dot';
 
 // Links a request may carry: the required source plus two more — a
 // winery page and a review give the reviewer different evidence. The same
@@ -199,7 +201,7 @@ function WineRequests() {
         </div>
       </div>
 
-      <button className="fab winerequest-fab" onClick={toggleForm} aria-label="New Request">
+      <button className="fab winerequest-fab" onClick={toggleForm} aria-label={t('wineRequests.newRequest', 'New Request')}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
 
@@ -364,7 +366,7 @@ function WineRequests() {
                 <p className="request-links"><strong>{t('common.source')}:</strong>{' '}
                   {linksOf(request).map((url, index) => (
                     <span key={url}>
-                      {index > 0 && ' · '}
+                      {index > 0 && DOT}
                       <a href={safeUrl(url) || undefined} target="_blank" rel="noopener noreferrer">{url}</a>
                     </span>
                   ))}
@@ -381,7 +383,7 @@ function WineRequests() {
                 </div>
               )}
               <div className="request-footer">
-                <small>{t('wineRequests.submitted', { date: new Date(request.createdAt).toLocaleDateString() })}</small>
+                <small>{t('wineRequests.submitted', { date: formatDate(request.createdAt) })}</small>
               </div>
             </div>
           ))}

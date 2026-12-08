@@ -6,6 +6,7 @@ import { listCellars } from '../api/cellars';
 import { getExportSummary, downloadDataExport, downloadFullExport } from '../api/cellarExport';
 import { downloadBlobObject } from '../utils/downloadBlob';
 import { friendlyError, httpError } from '../utils/friendlyError';
+import { formatDate } from '../utils/appLocale';
 
 /**
  * The single "Take your cellars with you" export page. Reached from the cellar
@@ -29,8 +30,8 @@ function formatBytes(bytes) {
   return `${(mb / 1024).toFixed(1)} GB`;
 }
 
-function formatDate(d) {
-  return new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+function longDate(d) {
+  return formatDate(d, { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 function ExportCellar() {
@@ -107,7 +108,7 @@ function ExportCellar() {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         if (res.status === 429 && data.nextAvailableAt) {
-          throw new Error(t('exportCellar.weeklyLimitError', { date: formatDate(data.nextAvailableAt) }));
+          throw new Error(t('exportCellar.weeklyLimitError', { date: longDate(data.nextAvailableAt) }));
         }
         throw httpError(res, data, t('exportCellar.exportFailed'));
       }
@@ -157,9 +158,9 @@ function ExportCellar() {
               <div className="alert alert-error">{summaryError}</div>
             ) : summary ? (
               <ul style={{ margin: 0, paddingLeft: '1.1rem', lineHeight: 1.8 }}>
-                <li>{t('exportCellar.summaryLine1', { count: summary.cellarCount, bottles: summary.bottleCount, racks: summary.rackCount })}</li>
+                <li>{t('exportCellar.summaryLine1', { cellars: t('exportCellar.cellars', { count: summary.cellarCount }), bottles: t('exportCellar.bottles', { count: summary.bottleCount }), racks: t('exportCellar.racks', { count: summary.rackCount }) })}</li>
                 <li>{summary.layoutCount > 0 ? t('exportCellar.summaryLayouts', { count: summary.layoutCount }) : t('exportCellar.noLayout')}</li>
-                <li>{t('exportCellar.summaryReviewsMaturity', { reviews: summary.reviewCount, count: summary.maturityCount })}</li>
+                <li>{t('exportCellar.summaryReviewsMaturity', { reviews: t('exportCellar.reviews', { count: summary.reviewCount }), windows: t('exportCellar.maturityWindows', { count: summary.maturityCount }) })}</li>
                 <li>{summary.imageCount > 0 ? t('exportCellar.summaryImagesSize', { count: summary.imageCount, size: formatBytes(summary.imageBytes) }) : t('exportCellar.summaryImages', { count: summary.imageCount })}</li>
               </ul>
             ) : null}
@@ -187,7 +188,7 @@ function ExportCellar() {
                 className="btn btn-secondary"
                 onClick={() => handleDownload(true)}
                 disabled={downloading !== null || loadingSummary || !!summaryError || imageLocked || !hasImages}
-                title={imageLocked && summary?.nextAvailableAt ? t('exportCellar.availableAgainTitle', { date: formatDate(summary.nextAvailableAt) }) : undefined}
+                title={imageLocked && summary?.nextAvailableAt ? t('exportCellar.availableAgainTitle', { date: longDate(summary.nextAvailableAt) }) : undefined}
               >
                 {downloading === 'full' ? t('exportCellar.buildingArchive') : t('exportCellar.downloadZip')}
               </button>
@@ -195,7 +196,7 @@ function ExportCellar() {
 
             <p className="settings-hint" style={{ marginTop: '0.75rem' }}>
               {imageLocked && summary?.nextAvailableAt
-                ? t('exportCellar.lockedHint', { date: formatDate(summary.nextAvailableAt) })
+                ? t('exportCellar.lockedHint', { date: longDate(summary.nextAvailableAt) })
                 : !hasImages
                   ? t('exportCellar.noImagesHint')
                   : t('exportCellar.weeklyLimitHint')}

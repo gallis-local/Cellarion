@@ -64,6 +64,19 @@ const FEATURES = Object.freeze([
     defaultState: 'beta',
     since: '2026-11-27',
   }),
+  // Cellar lights: LED strips behind the bottles, driven by a light
+  // controller (models/LightController, /api/lights), set up for a rack
+  // (models/RackLightMap, /api/racks/:id/light-map) and lit from the app
+  // (services/lightSceneOps, /api/cellars/:id/lights). The controllers, the
+  // maps and the API are there for everyone; the flag only decides who sees
+  // the Settings section, the rack's "Set up lights", a bottle's "Show in
+  // cellar" and the "Show on lights" switch.
+  Object.freeze({
+    key: 'cellarLights',
+    title: 'Cellar lights',
+    defaultState: 'off',
+    since: '2026-11-30',
+  }),
 ]);
 
 const FEATURE_KEYS = Object.freeze(FEATURES.map((f) => f.key));

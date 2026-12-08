@@ -341,6 +341,21 @@
   line-height: 1.3;
 }
 
+/* The name and the picture open the bottle's page. */
+.room-bottle-panel-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.room-bottle-panel-link:hover,
+.room-bottle-panel-link:focus-visible {
+  text-decoration: underline;
+}
+
+.room-bottle-panel-img-link {
+  display: block;
+}
+
 .room-bottle-panel-close {
   background: none;
   border: none;
@@ -370,26 +385,16 @@
 }
 
 .room-bottle-producer {
-  margin: 0 0 0.25rem;
+  margin-top: 0;
+  margin-bottom: 0.25rem;
   color: var(--color-text-secondary);
   font-size: 0.85rem;
 }
 
-/* producer · vintage, the same separator as the bottle cards: after the
-   producer, so a wrapped vintage never starts its line with a dot. Plain
-   inline text, not flex, so a long producer wraps like text and the vintage
-   follows on its last line. The real space between the spans (in the JSX)
-   keeps them apart for screen readers, which skip the dot; the right margin
-   subtracts that space so the dot sits evenly. */
-.room-bottle-producer > span:not(:last-child)::after {
-  content: '·';
-  content: '·' / '';
-  margin-left: 0.35rem;
-  margin-right: calc(0.35rem - 0.25em);
-}
-
-/* Only the vintage (the second span): a producer without a vintage is the
-   last child too, and must still be able to wrap. */
+/* producer · vintage: .dot-list (index.css) draws the dot and drops it when
+   the vintage wraps to its own line. Only the vintage (the second span) stays
+   on one line: a producer without a vintage is the only child, and must still
+   be able to wrap. */
 .room-bottle-producer > span + span {
   white-space: nowrap;
 }
@@ -610,7 +615,9 @@
 }
 
 .room-lens-search {
-  width: 190px;
+  /* 190px at the 0.8rem below, and wider with the 16px a phone gives every
+     field (index.css), so the placeholder still fits. */
+  width: 14.85em;
   padding: 0.35rem 1.8rem 0.35rem 1.85rem;
   font-size: 0.8rem;
   color: #fff;
@@ -669,6 +676,58 @@
   display: none;
 }
 
+/* Phone: the bar and its controls row take the room's width, so the lens
+   tabs are held to it and scroll sideways instead of running past the edge.
+   On a wider screen both keep the width of what is in them. */
+@media (max-width: 768px) {
+  .room-lens-bar {
+    width: calc(100% - 20px);
+  }
+
+  .room-lens-controls {
+    width: 100%;
+  }
+
+  .room-lens-segment {
+    /* Faded edges say the lenses scroll. Without scroll-driven animations
+       only the right edge fades, where the hidden lenses start out. */
+    --room-lens-fade-start: 0px;
+    --room-lens-fade-end: 1.5rem;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--room-lens-fade-start), #000 calc(100% - var(--room-lens-fade-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--room-lens-fade-start), #000 calc(100% - var(--room-lens-fade-end)), transparent);
+  }
+
+  /* Where the browser can tie an animation to scrolling, each edge fades only
+     while something is hidden behind it, and neither does when all the
+     lenses fit (the timeline is then inactive and both stay 0px). */
+  @supports (animation-timeline: scroll()) {
+    .room-lens-segment {
+      --room-lens-fade-end: 0px;
+      animation: room-lens-fade linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+}
+
+@property --room-lens-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --room-lens-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes room-lens-fade {
+  from { --room-lens-fade-start: 0px; --room-lens-fade-end: 1.5rem; }
+  10% { --room-lens-fade-start: 1.5rem; }
+  90% { --room-lens-fade-end: 1.5rem; }
+  to { --room-lens-fade-start: 1.5rem; --room-lens-fade-end: 0px; }
+}
+
 .room-lens-segment-btn {
   border: none;
   background: transparent;
@@ -721,6 +780,6 @@
 
 @media (max-width: 640px) {
   .room-lens-search {
-    width: 150px;
+    width: 11.75em;
   }
 }

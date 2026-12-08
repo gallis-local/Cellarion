@@ -18,7 +18,7 @@ exports[`the NFC dialog > on a device that cannot write tags 1`] = `
       nfc.linkTitle
     </span>
     <button
-      aria-label="Close"
+      aria-label="common.close"
       class="slot-popup-close"
     >
       ×
@@ -78,6 +78,11 @@ exports[`the new-rack form > for a grid, the type the form opens on 1`] = `
     <h3>
       racks.newRackTitle
     </h3>
+    <p
+      class="new-rack-intro"
+    >
+      racks.newRackIntro
+    </p>
     <div
       data-rack-type="grid"
     >
@@ -165,7 +170,7 @@ exports[`the new-rack form > for a grid, the type the form opens on 1`] = `
           value=""
         />
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.doubleHeightRowsHelp
         </small>
@@ -204,6 +209,11 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
     <h3>
       racks.newRackTitle
     </h3>
+    <p
+      class="new-rack-intro"
+    >
+      racks.newRackIntro
+    </p>
     <div
       data-rack-type="cabinet"
     >
@@ -481,7 +491,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           </optgroup>
         </select>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetPresetHint
         </small>
@@ -496,7 +506,8 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           style="display: flex; flex-direction: column; gap: 0.35rem;"
         >
           <div
-            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; font-size: 0.85rem;"
+            class="rack-shelf-row"
+            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem;"
           >
             <span
               style="min-width: 4.5rem;"
@@ -574,7 +585,8 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             </label>
           </div>
           <div
-            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; font-size: 0.85rem;"
+            class="rack-shelf-row"
+            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem;"
           >
             <span
               style="min-width: 4.5rem;"
@@ -652,7 +664,8 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             </label>
           </div>
           <div
-            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; font-size: 0.85rem;"
+            class="rack-shelf-row"
+            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem;"
           >
             <span
               style="min-width: 4.5rem;"
@@ -730,7 +743,8 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             </label>
           </div>
           <div
-            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; font-size: 0.85rem;"
+            class="rack-shelf-row"
+            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem;"
           >
             <span
               style="min-width: 4.5rem;"
@@ -808,7 +822,8 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
             </label>
           </div>
           <div
-            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; font-size: 0.85rem;"
+            class="rack-shelf-row"
+            style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem;"
           >
             <span
               style="min-width: 4.5rem;"
@@ -887,7 +902,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           </div>
         </div>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetShelfRowsHelp
            racks.cabinetSidewaysHelp
@@ -905,7 +920,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           racks.cabinetTwoDeepLabel
         </label>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetTwoDeepHelp
         </small>
@@ -921,7 +936,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           racks.cabinetAlternateLabel
         </label>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetAlternateHelp
         </small>
@@ -938,7 +953,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           racks.cabinetStaggerLabel
         </label>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetStaggerHelp
         </small>
@@ -955,7 +970,7 @@ exports[`the new-rack form > for a wine cabinet, with its shape fields 1`] = `
           racks.cabinetHeadToTailLabel
         </label>
         <small
-          style="color: var(--color-text-muted); font-size: 0.75rem;"
+          class="rack-field-hint"
         >
           racks.cabinetHeadToTailNeedsSingle
         </small>
@@ -1002,7 +1017,7 @@ exports[`the slot popups > a free slot, once its picker has listed the unplaced 
       racks.slotPlaceBottle:{"position":3}
     </span>
     <button
-      aria-label="Close"
+      aria-label="common.close"
       class="slot-popup-close"
     >
       ×
@@ -1078,7 +1093,7 @@ exports[`the slot popups > a position marked unusable 1`] = `
       racks.disabledSlotTitle:{"position":2}
     </span>
     <button
-      aria-label="Close"
+      aria-label="common.close"
       class="slot-popup-close"
     >
       ×
@@ -1119,7 +1134,7 @@ exports[`the slot popups > a slot with a bottle 1`] = `
       racks.slotTitle:{"position":1}
     </span>
     <button
-      aria-label="Close"
+      aria-label="common.close"
       class="slot-popup-close"
     >
       ×
@@ -1128,11 +1143,24 @@ exports[`the slot popups > a slot with a bottle 1`] = `
   <div
     class="slot-bottle-detail"
   >
+    <a
+      aria-hidden="true"
+      class="slot-detail-img-link"
+      data-discover="true"
+      href="/cellars/c1/bottles/b9"
+      tabindex="-1"
+    />
     <div
       class="slot-detail-info"
     >
       <h4>
-        Cuvée Exemple
+        <a
+          class="slot-detail-name-link"
+          data-discover="true"
+          href="/cellars/c1/bottles/b9"
+        >
+          Cuvée Exemple
+        </a>
       </h4>
       <p
         class="slot-detail-producer"

@@ -16,7 +16,7 @@ const { CONSUMED_STATUSES, ORDERED_STATUS } = require('../config/constants');
 const { resolveRating } = require('../utils/ratingUtils');
 const resolveRatingUtil = resolveRating;
 const { stripHtml, isSafeUrl } = require('../utils/sanitize');
-const { parseAndValidateVintage, parseDrinkYear } = require('../utils/validation');
+const { parseAndValidateVintage, parseDrinkYear, isRealDay } = require('../utils/validation');
 const { normalizeBottleSize, DEFAULT_SIZE } = require('../config/bottleSizes');
 const { normalizeCurrency, parseCurrency } = require('../config/currencies');
 const { normalizeBarcode } = require('../utils/barcode');
@@ -435,6 +435,28 @@ function parseOnOrderFields({ onOrder, expectedArrival, addToHistory } = {}) {
 function validateBottleCommitFields(fields = {}) {
   const currencyCheck = parseCurrency(fields.currency);
   if (!currencyCheck.ok) return { error: { status: 400, message: currencyCheck.error } };
+  // Price and purchase day, refused here before a wine is minted for them
+  // rather than by the save: a number of 0 or more, as the Bottle model casts
+  // it; a date in text, whose day exists when it starts with one ("2026-02-31"
+  // would be saved as 3 March, a bare number as a day in 1970).
+  const filled = (value) => value !== undefined && value !== null && value !== '';
+  if (filled(fields.price)) {
+    const amount = typeof fields.price === 'number' || typeof fields.price === 'string' ? Number(fields.price) : NaN;
+    if (!Number.isFinite(amount) || amount < 0) {
+      return { error: { status: 400, message: 'Price must be a number of 0 or more' } };
+    }
+  }
+  if (filled(fields.purchaseDate)) {
+    const { purchaseDate } = fields;
+    const dayPart = typeof purchaseDate === 'string' ? /^\d{4}-\d{2}-\d{2}/.exec(purchaseDate) : null;
+    const valid = purchaseDate instanceof Date
+      ? !Number.isNaN(purchaseDate.getTime())
+      : typeof purchaseDate === 'string' && !Number.isNaN(new Date(purchaseDate).getTime())
+        && (!dayPart || isRealDay(dayPart[0]));
+    if (!valid) {
+      return { error: { status: 400, message: 'purchaseDate is not a valid date' } };
+    }
+  }
   const {
     vintage, purchaseLocation, purchaseUrl, location,
     notes, occasion, rating, ratingScale, drinkFrom, drinkTo, peakFrom, peakUntil,
@@ -497,9 +519,16 @@ function validateBottleCommitFields(fields = {}) {
  * enrichment/embedding calls inherit their internal kill-switch + per-user
  * budget gates.
  *
+ * `via` names the surface on the audit row: 'ui' (the app), 'api' (a personal
+ * API token on the REST route) or 'mcp'. An 'api' add makes no AI or
+ * embedding call: nothing a token reaches over REST spends that money
+ * (openapi/contract.test.js). The weekly embedding sweep embeds the vintage;
+ * a wine waiting for a check is embedded and profiled when a curator
+ * publishes it (services/pendingWineOps).
+ *
  * Returns { error: { status, message } } | { bottle }.
  */
-async function addBottle(cellarDoc, wineDoc, fields = {}, req) {
+async function addBottle(cellarDoc, wineDoc, fields = {}, req, { via = null } = {}) {
   const {
     vintage, price, currency, bottleSize,
     purchaseDate, purchaseLocation, purchaseUrl, location,
@@ -656,14 +685,16 @@ async function addBottle(cellarDoc, wineDoc, fields = {}, req) {
   // vintage. wineDoc is the resolved registry wine.
   logAudit(req, addToHistory ? 'bottle.addToHistory' : 'bottle.add',
     { type: 'bottle', id: bottle._id, cellarId: cellarDoc._id },
-    { wineName: wineDoc.name, vintage: bottle.vintage, ...(order.onOrder ? { onOrder: true } : {}) });
+    { wineName: wineDoc.name, vintage: bottle.vintage, ...(order.onOrder ? { onOrder: true } : {}), ...(via ? { via } : {}) });
   // Fire-and-forget AI enrichment — both calls carry their own kill-switch /
   // per-user budget gates (embeddingJob: chatEnabled; enrichmentJob: tryDebitAi).
-  const { embedSinglePair } = require('./embeddingJob');
-  embedSinglePair(wineDoc._id, bottle.vintage).catch(() => {});
-  const { enrichWineById } = require('./enrichmentJob');
-  // trigger:'add' — subject to the enrichmentOnAdd policy (aiConfig).
-  enrichWineById(wineDoc._id, { budgetUserId: req && req.user ? req.user.id : undefined, trigger: 'add' }).catch(() => {});
+  if (via !== 'api') {
+    const { embedSinglePair } = require('./embeddingJob');
+    embedSinglePair(wineDoc._id, bottle.vintage).catch(() => {});
+    const { enrichWineById } = require('./enrichmentJob');
+    // trigger:'add' — subject to the enrichmentOnAdd policy (aiConfig).
+    enrichWineById(wineDoc._id, { budgetUserId: req && req.user ? req.user.id : undefined, trigger: 'add' }).catch(() => {});
+  }
   const { resolveRestockAlerts } = require('./restockChecker');
   resolveRestockAlerts(req?.user?.id || cellarDoc.user, wineDoc._id, bottle._id).catch(() => {});
 

@@ -55,6 +55,7 @@ import {
   STEPS, MAX_IMPORT_ROWS, FORMAT_LABEL_KEYS, STATUS_LABEL_KEYS, STATUS_CLASSES, ENCODING_LABELS,
   CT_TABLE_LABEL_KEYS, CT_PATTERN_LABEL_KEYS, TYPE_DOTS,
 } from './import/importConstants';
+import { formatDate, formatDateTime, formatNumber } from '../utils/appLocale';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -1120,7 +1121,7 @@ function ImportBottles() {
     return (
       <div className="receipt-summary">
         <p className="receipt-summary-head">
-          <strong>{t('importBottles.receipt.summary', { count: r.bottles, lines: r.lines })}</strong>
+          <strong>{t('importBottles.receipt.summary', { count: r.bottles, lines: t('importBottles.receipt.lines', { count: r.lines }) })}</strong>
           {(r.store || r.purchaseDate) && (
             <span className="receipt-summary-meta">{[r.store, r.purchaseDate].filter(Boolean).join(' · ')}</span>
           )}
@@ -1175,7 +1176,7 @@ function ImportBottles() {
           {t('importBottles.rackAutoMap.patternWithDetail', {
             pattern: t(CT_PATTERN_LABEL_KEYS[auto.pattern] || 'importBottles.rackAutoMap.patternGeneric'),
             detail: auto.rows && auto.cols
-              ? t('importBottles.rackAutoMap.detectedDims', { rows: auto.rows, cols: auto.cols, count: auto.binCount })
+              ? t('importBottles.rackAutoMap.detectedDims', { rows: t('importBottles.rackAutoMap.rows', { count: auto.rows }), cols: t('importBottles.rackAutoMap.columns', { count: auto.cols }), count: auto.binCount })
               : t('importBottles.rackAutoMap.detectedSeq', { count: auto.binCount }),
           })}
         </div>
@@ -1313,7 +1314,7 @@ function ImportBottles() {
             <strong>{t('importBottles.upload.draftTitle')}</strong>
             <span className="session-resume-meta">
               {draftSessions[0].fileName && `${draftSessions[0].fileName} · `}
-              {t('importBottles.upload.lastSaved', { date: new Date(draftSessions[0].updatedAt).toLocaleString() })}
+              {t('importBottles.upload.lastSaved', { date: formatDateTime(draftSessions[0].updatedAt) })}
             </span>
           </div>
           <div className="session-resume-actions">
@@ -1940,11 +1941,11 @@ function ImportBottles() {
               <p className="ai-budget-usage">
                 {t('importBottles.aiBudget.usage', {
                   used: aiBudgetStatus.usedToday,
-                  max: aiBudgetStatus.dailyMax
+                  count: aiBudgetStatus.dailyMax
                 })}
                 {aiBudgetStatus.override && (
                   <> {t('importBottles.aiBudget.overrideActive', {
-                    date: new Date(aiBudgetStatus.override.expiresAt).toLocaleDateString()
+                    date: formatDate(aiBudgetStatus.override.expiresAt)
                   })}</>
                 )}
               </p>
@@ -2425,8 +2426,7 @@ function ImportBottles() {
         <>
           <div className="done-icon done-icon-warn">!</div>
           <h2>{t('importBottles.done.partialTitle', {
-            created: succeeded.toLocaleString(),
-            total: totalRows.toLocaleString()
+            created: formatNumber(succeeded), total: formatNumber(totalRows),
           })}</h2>
           <p className="done-subtitle done-partial-note">
             {missedCount > 0

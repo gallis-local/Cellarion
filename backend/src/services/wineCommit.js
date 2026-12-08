@@ -12,11 +12,13 @@
  *
  * Contract (the `candidates` soft zone has the shape the step-1 lookup,
  * POST /api/wines/find-or-create, answers):
- *   resolveOrMintWine(newWine, req) →
+ *   resolveOrMintWine(newWine, req, opts) →
  *     { error: { status, message } }   — client fault (validation, mint gates)
  *     { candidates: [{ wine, score }]} — dedup soft zone; NOTHING was created.
  *                                        The caller re-submits with either an
  *                                        existing wine id or confirmCreate:true.
+ *     { noMatch: true }                — opts.matchOnly and nothing matched;
+ *                                        NOTHING was created.
  *     { wine, created }                — resolved (created:false) or minted
  *                                        (created:true, audited + IndexNow'd)
  *
@@ -25,7 +27,9 @@
  *   POST /api/wines/find-or-create takes, plus confirmCreate and source.
  *   `source:'ai'` marks "the user accepted an AI suggestion" and stamps
  *   createdVia:'ai'; anything else stamps 'ui' (strict allowlist, so a body
- *   value can't invent a provenance the enum would reject).
+ *   value can't invent a provenance the enum would reject). A caller the
+ *   server identifies another way passes opts.via, which the body cannot
+ *   override (a personal API token: 'api', services/apiNewWines).
  */
 
 const { logAudit } = require('./audit');
@@ -215,12 +219,18 @@ async function attachScanImage(wine, { scanImageId, scanImageBackId } = {}, req)
  *   default is on: an incomplete identity mints a pendingIdentity row and the
  *   user's bottle saves instantly, rather than 400-ing their add away. Pass
  *   false only from a surface that deliberately curates the shared registry.
+ * @param {string} [opts.via] — the provenance the server decided; replaces
+ *   the one read from `newWine.source`.
+ * @param {boolean} [opts.unchecked=false] — a wine this call mints waits for a
+ *   curator's check (findOrCreateWine `unchecked`).
+ * @param {boolean} [opts.matchOnly=false] — resolve to a wine the registry
+ *   has, never create one (findOrCreateWine `matchOnly`).
  */
-async function resolveOrMintWine(newWine, req, { allowPending = true } = {}) {
+async function resolveOrMintWine(newWine, req, { allowPending = true, via: serverVia = null, unchecked = false, matchOnly = false } = {}) {
   const invalid = validateNewWineFields(newWine, { allowPending });
   if (invalid) return { error: { status: 400, message: invalid } };
 
-  const via = newWine.source === 'ai' ? 'ai' : 'ui';
+  const via = serverVia || (newWine.source === 'ai' ? 'ai' : 'ui');
 
   // Lazy require: findOrCreateWine top-requires services/search → the
   // ESM-only meilisearch package jest cannot parse.
@@ -248,9 +258,13 @@ async function resolveOrMintWine(newWine, req, { allowPending = true } = {}) {
       // skipSiblingMatch with confirmCreate: the user has already reviewed the
       // suggested matches (that is what confirmCreate means) — an appellation-
       // variant sibling must not silently override their explicit "create a
-      // new wine anyway".
+      // new wine anyway". Not for a program (via 'api'): it can send
+      // confirmCreate without anyone having looked, so the producer's wine of
+      // the same name is used, as for the MCP twin (mcp/mintWine.js).
       {
-        confirmCreate: !!newWine.confirmCreate, skipSiblingMatch: !!newWine.confirmCreate, createdVia: via, allowPending,
+        confirmCreate: !!newWine.confirmCreate,
+        skipSiblingMatch: !!newWine.confirmCreate && via !== 'api',
+        createdVia: via, allowPending,
         // PRIVATE DRAFT: the caller asked for the wine to stay theirs until
         // they publish it. Strictly boolean true — a body value can't turn a
         // string into a draft by accident.
@@ -258,6 +272,8 @@ async function resolveOrMintWine(newWine, req, { allowPending = true } = {}) {
         // The Other category: born outside the shared wine registry with no
         // type — the member said it is not wine, so no curator round trip.
         nonWine: newWine.category === 'other',
+        ...(unchecked ? { unchecked: true } : {}),
+        ...(matchOnly ? { matchOnly: true } : {}),
       }
     );
   } catch (err) {
@@ -269,6 +285,7 @@ async function resolveOrMintWine(newWine, req, { allowPending = true } = {}) {
   }
 
   if (result.candidates) return { candidates: result.candidates };
+  if (result.noMatch) return { noMatch: true };
 
   // findOrCreateWine's E11000 recovery re-queries by normalizedKey only — a
   // same-slug/different-key sub-second race can return { wine: null }. Both
@@ -292,7 +309,10 @@ async function resolveOrMintWine(newWine, req, { allowPending = true } = {}) {
       { type: 'wine', id: wine._id },
       {
         via, name: wine.name, producer: wine.producer || null,
-        ...(pendingIdentity ? { pendingIdentity: true } : {}),
+        // As the import and MCP write it: a wine waiting for a check is
+        // `unchecked`, and pendingIdentity only when its producer is missing.
+        ...(pendingIdentity && !wine.producer ? { pendingIdentity: true } : {}),
+        ...(wine.uncheckedIdentity === true ? { unchecked: true } : {}),
         ...(draft ? { draft: true } : {}),
         // A producer the cross-field rules refused at mint time is NOT stored
         // on the row (the wine keys pending with producer ''), so the audit

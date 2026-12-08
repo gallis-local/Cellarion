@@ -5,20 +5,22 @@ import { useAuth } from '../contexts/AuthContext';
 import Modal from './Modal';
 import SetPasswordNotice from './SetPasswordNotice';
 import { listApiTokens, createApiToken, revokeApiToken } from '../api/tokens';
+import { formatDate } from '../utils/appLocale';
 
 // Personal API tokens (Settings card). Scoped machine credentials for
 // integrations like Home Assistant — create (password-confirmed, plaintext
 // shown once), list with last-used, revoke.
 //
-// `write` is the broadest scope: over REST it moves bottles (to another
-// cellar, into and out of rack slots), and over POST /api/mcp it opens the MCP
-// write tools (add / edit / organise a cellar from a connected AI).
+// `write` is the broadest scope: over REST it adds bottles (creating registry
+// wines that wait for a curator's check) and moves them (to another cellar,
+// into and out of rack slots), and over POST /api/mcp it opens the MCP write
+// tools (add / edit / organise a cellar from a connected AI).
 // Deliberately last and separately described so a user granting it
 // understands it is broader than read/consume.
 const ALL_SCOPES = ['read', 'consume', 'write'];
 
 function ApiTokensSection() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { apiFetch, user } = useAuth();
 
   const [tokens, setTokens] = useState([]);
@@ -122,10 +124,9 @@ function ApiTokensSection() {
   };
 
   const scopeLabel = (scope) => t(`settings.apiTokens.scope_${scope}`);
-  const formatDate = (d) => d ? new Date(d).toLocaleDateString() : null;
   // The sunset is a UTC instant at midnight: shown as that day everywhere,
   // as /developers and the notice email give it.
-  const sunsetDay = (d) => new Date(d).toLocaleDateString(i18n.language, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const sunsetDay = (d) => formatDate(d, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
   return (
     <div className="card settings-card">

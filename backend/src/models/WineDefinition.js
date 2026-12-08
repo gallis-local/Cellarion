@@ -432,13 +432,15 @@ const wineDefinitionSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
-  // Provenance: which surface minted this registry entry ('mcp' = a connected
-  // AI via the MCP write tools). Lets admins review AI-created wines as a
-  // class. null when the minting surface recorded none; actor detail stays in
+  // Provenance: which surface minted this registry entry ('mcp' = through the
+  // MCP write tools, usually a connected AI; 'api' = a program, through a
+  // personal API token on POST /api/bottles). Lets admins review the wines
+  // one surface created as a class. Set by the server, never by the caller.
+  // null when the minting surface recorded none; actor detail stays in
   // AuditLog (wine.create).
   createdVia: {
     type: String,
-    enum: ['ui', 'import', 'mcp', 'ai', 'bridge', null],
+    enum: ['ui', 'import', 'mcp', 'ai', 'bridge', 'api', null],
     default: null
   },
   // WHOSE DATA THIS IS, when the row was minted from someone else's
@@ -518,6 +520,15 @@ const wineDefinitionSchema = new mongoose.Schema({
     type: String,
     index: true,
     sparse: true
+  },
+  // The registry's slug for that wine, as the registry last sent it (at
+  // adoption and at every refresh). It is the address of the wine's page on
+  // the registry, which the copy's public page here names as canonical
+  // (services/registryCopy). null when the registry sent none; the page is
+  // then addressed by registryId, which the registry redirects to its slug.
+  // Absent on every row that was not adopted.
+  registrySlug: {
+    type: String
   },
   registrySyncedAt: {
     type: Date,
@@ -655,8 +666,8 @@ const wineDefinitionSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
-  // UNCHECKED IDENTITY. A wine taken from a member's own data (a cellar file)
-  // exactly as that data states it: the bottle saves at once, with its name,
+  // UNCHECKED IDENTITY. A wine taken from a member's own data (a cellar file,
+  // a program on the REST API, an AI on MCP) exactly as that data states it: the bottle saves at once, with its name,
   // producer and country, and the row waits for a curator to check it before
   // it enters the shared registry. Raw file text is not registry content: it
   // would reach the public wine pages and search, and split one wine across
@@ -682,6 +693,21 @@ const wineDefinitionSchema = new mongoose.Schema({
   uncheckedIdentity: {
     type: Boolean,
     default: false
+  },
+  // A curator looked at this waiting wine and could not settle it this time:
+  // no source confirms it, or the file names one of several wines its producer
+  // makes. Written by services/pendingWineOps.deferPendingCheck and read by the
+  // needs_check queue, which lists the wines nobody has deferred first and the
+  // deferred ones after them, least recently deferred first. Without it a
+  // curator who works the queue from the top meets the same unsettled wines on
+  // every pass and never reaches the ones behind them.
+  // Meaningful only while uncheckedIdentity is set: the pre-validate hook
+  // removes it when the wine is published. A curation note about the wine,
+  // never about its owner.
+  checkDeferral: {
+    at: { type: Date },
+    count: { type: Number },
+    reason: { type: String, maxlength: 300 }
   },
   // The original label photo this wine was minted from, kept so a curator can
   // READ the label instead of guessing (the whole point of the pending queue).
@@ -877,6 +903,11 @@ wineDefinitionSchema.index({ 'contribution.instanceHost': 1 }, { sparse: true })
 // Partial on draft:true so the ordinary registry pays nothing for them.
 wineDefinitionSchema.index({ draft: 1, draftExpiresAt: 1 }, { partialFilterExpression: { draft: true } });
 wineDefinitionSchema.index({ createdBy: 1, draft: 1 }, { partialFilterExpression: { draft: true } });
+// Wines a program created through an API token: one member's count for today
+// (services/apiNewWines, the daily allowance) and the list an admin starts
+// from to clean up after a script that went wrong. Partial, so the rest of
+// the registry pays nothing for it.
+wineDefinitionSchema.index({ createdBy: 1, createdAt: -1 }, { partialFilterExpression: { createdVia: 'api' } });
 // Quarantined non-wines: a member's own search looks for theirs among these
 // (services/ownHiddenWines). Partial, so it holds only the flagged rows.
 wineDefinitionSchema.index({ nonWine: 1 }, { partialFilterExpression: { nonWine: true } });
@@ -1009,6 +1040,8 @@ wineDefinitionSchema.pre('validate', function(next) {
     // A wine WITH a producer cannot be one whose producer is unavailable. The
     // disposition is a statement about a row in the queue; the row has left.
     this.identityUnavailable = false;
+    // The same for a deferred check: it described a wine still waiting.
+    if (this.checkDeferral && this.checkDeferral.at) this.checkDeferral = undefined;
     // Remember the TRANSITION for the post('save') hook below. $locals (not a
     // schema path) because this is per-save bookkeeping, never stored — and
     // isModified() is not readable in post('save'), where the stamp must run.

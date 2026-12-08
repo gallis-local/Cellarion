@@ -13,6 +13,7 @@ import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import './CellarBook.css';
 import { formatVintage } from '../utils/vintage';
 import { wallWords } from '../utils/slotLabel';
+import { DOT } from '../utils/dot';
 
 // The cellar bottles endpoint caps page size at 200 — loop until we have
 // every active bottle. Hard ceiling well above any real cellar as a
@@ -130,12 +131,12 @@ function CellarBook() {
         <h1>{cellar?.name}</h1>
         <p className="cb-subtitle">{t('cellarBook.title', 'Cellar Book')}</p>
         <p className="cb-meta">
-          {t('cellarBook.summary', '{{total}} bottles — {{placed}} in racks, {{unplaced}} unplaced', {
-            total: book.totalActive,
+          {t('cellarBook.summary', '{{count}} bottles — {{placed}} in racks, {{unplaced}} unplaced', {
+            count: book.totalActive,
             placed: book.placedCount,
             unplaced: book.unplaced.length,
           })}
-          {' · '}{printedAt}
+          {DOT}{printedAt}
         </p>
       </header>
 
@@ -148,7 +149,7 @@ function CellarBook() {
         <section key={rack._id} className="cb-rack-section">
           <h2>{rack.name}</h2>
           <p className="cb-rack-meta">
-            {t('cellarBook.rackFilled', '{{filled}} of {{total}} slots filled', { filled: filledCount, total: totalSlots })}
+            {t('cellarBook.rackFilled', '{{filled}} of {{count}} slots filled', { filled: filledCount, count: totalSlots })}
           </p>
           <div className="cb-rack-map">
             <PrintRackMap rack={rack} />

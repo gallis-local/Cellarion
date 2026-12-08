@@ -137,6 +137,8 @@ test('the wine, then the vintage, then the bottles — with the description, and
 
   expect(screen.getByText('Cassis, cedar and violets.')).toBeInTheDocument();
   expect(screen.getByText('Château Margaux · Margaux · France')).toBeInTheDocument();
+  // A no-break space before each dot, so a wrapped line never starts with one.
+  expect(document.querySelector('.cvb-wine-line').textContent).toBe('Château Margaux\u00a0· Margaux\u00a0· France');
   expect(screen.queryByTestId('beta-badge')).toBeNull();
   // The stock line heads the bottle list (no summary box above the page).
   const stock = document.querySelector('.cvb-bottles .cvb-stock');
@@ -434,6 +436,27 @@ test('the phone bar says "Edit vintage", not just "Edit"', async () => {
   renderPage();
   await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
   expect(document.querySelector('.cvb-mobile-actions')).toHaveTextContent('cellarVintageBeta.editVintage');
+});
+
+test('the phone bar keeps Add in its ⋮ menu; the header keeps its own button', async () => {
+  renderPage();
+  await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
+  const bar = document.querySelector('.cvb-mobile-actions');
+  expect(bar).not.toHaveTextContent('cellarVintageBeta.add');
+  expect(screen.getAllByText('cellarVintageBeta.add')).toHaveLength(1);
+
+  fireEvent.click(bar.querySelector('.bd-mobile-action-more'));
+  fireEvent.click(within(bar).getByRole('menuitem', { name: /cellarVintageBeta\.add$/ }));
+  expect(await screen.findByTestId('add-more')).toHaveTextContent('b1:2015');
+});
+
+test('nothing left: the phone bar still offers Add, in its ⋮ menu', async () => {
+  page = { ...page, bottles: [], total: 0, historyBottleId: 'b9' };
+  renderPage();
+  expect(await screen.findByText('cellarVintage.noneLeft')).toBeInTheDocument();
+  const bar = document.querySelector('.cvb-mobile-actions');
+  fireEvent.click(bar.querySelector('.bd-mobile-action-more'));
+  expect(within(bar).getByRole('menuitem', { name: /cellarVintageBeta\.add$/ })).toBeInTheDocument();
 });
 
 test('one bottle: the stock line speaks in the singular (one slot, "Paid")', async () => {

@@ -132,6 +132,9 @@ function AppRoutes() {
         {/* Public routes */}
         <Route path="/login" element={user ? <Navigate to="/cellars" replace /> : <Login />} />
         <Route path="/login/callback" element={<OAuthCallback />} />
+        {/* The address the cellar invitation email gives someone who has no
+            account yet (backend services/mailgun sendCellarInviteEmail). */}
+        <Route path="/register" element={<Navigate to="/login?mode=register" replace />} />
         {/* OAuth 2.1 consent for MCP AI connectors. NOT ProtectedRoute — the page
             renders an inline login when logged out so the OAuth params survive
             (a /login bounce would drop them). */}
@@ -204,12 +207,11 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        {/* No Layout — the book prints as a clean document without app chrome */}
         <Route
           path="/cellars/:id/book"
           element={
             <ProtectedRoute>
-              <CellarBook />
+              <Layout><CellarBook /></Layout>
             </ProtectedRoute>
           }
         />
@@ -495,7 +497,9 @@ function AppRoutes() {
         {/* The beginner's guide to connecting Claude — Cellar Chat points here. */}
         <Route path="/connect-ai/claude" element={<Layout><ConnectClaude /></Layout>} />
         {/* The API guide and reference — public, English only. */}
-        <Route path="/developers" element={<Layout><Developers /></Layout>} />
+        <Route path="/developers" element={<Layout><Developers key="api" /></Layout>} />
+        {/* Keyed apart so moving between the two remounts the page (Developers leaveDevelopers). */}
+        <Route path="/developers/registry" element={<Layout><Developers key="registry" page="registry" /></Layout>} />
 
         {/* Admin routes */}
         <Route

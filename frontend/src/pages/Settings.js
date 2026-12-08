@@ -8,7 +8,7 @@ import { changePassword } from '../api/auth';
 import { CURRENCIES } from '../config/currencies';
 import { findLanguage } from '../config/locales';
 import { planName, planDescription } from '../config/plans';
-import { SCALE_META, VALID_SCALES } from '../utils/ratingUtils';
+import { scaleLabel, SCALE_META, VALID_SCALES } from '../utils/ratingUtils';
 import { isPushSupported, getPushPermissionState, subscribeToPush, unsubscribeFromPush, getCurrentEndpoint, getDeviceStatus, sendTestPush } from '../utils/pushSubscription';
 import { downloadBlobObject } from '../utils/downloadBlob';
 import { friendlyError, httpError } from '../utils/friendlyError';
@@ -16,18 +16,21 @@ import ApiTokensSection from '../components/ApiTokensSection';
 import LanguagePicker from '../components/LanguagePicker';
 import AiConnectSection from '../components/AiConnectSection';
 import SelfHostedBridgeSection from '../components/SelfHostedBridgeSection';
+import RegistryAppKeysSection from '../components/RegistryAppKeysSection';
 import RegistryConnectionSection from '../components/RegistryConnectionSection';
 import { isHostedOrigin } from '../utils/mcpConnect';
 import { PASSWORD_POLICY } from '../utils/accountRules';
 import SetPasswordNotice from '../components/SetPasswordNotice';
 import McpActivitySection from '../components/McpActivitySection';
 import ClimateDevicesSection from '../components/ClimateDevicesSection';
+import LightControllersSection from '../components/LightControllersSection';
 import { journalPromptOptedOut, setJournalPromptOptOut } from '../components/JournalPrompt';
 import OfflineSettings from '../components/OfflineSettings';
 import EarlyAccessSettings from '../components/EarlyAccessSettings';
 import SettingsGroup from '../components/SettingsGroup';
 import { confirmWordFrom, matchesConfirmWord } from '../utils/confirmWord';
 import './Settings.css';
+import { formatDate } from '../utils/appLocale';
 
 function Settings() {
   const { t, i18n } = useTranslation();
@@ -373,7 +376,7 @@ function Settings() {
   function formatExpiry(expiresAt) {
     if (!expiresAt) return t('settings.plan.noExpiry');
     if (Date.now() > new Date(expiresAt).getTime()) return t('plans.expired');
-    return new Date(expiresAt).toLocaleDateString(undefined, {
+    return formatDate(expiresAt, {
       year: 'numeric', month: 'long', day: 'numeric'
     });
   }
@@ -780,7 +783,7 @@ function Settings() {
             >
               {VALID_SCALES.map(s => (
                 <option key={s} value={s}>
-                  {SCALE_META[s].label} ({SCALE_META[s].min}–{SCALE_META[s].max}{SCALE_META[s].suffix})
+                  {scaleLabel(s, t)} ({SCALE_META[s].min}–{SCALE_META[s].max}{SCALE_META[s].suffix})
                 </option>
               ))}
             </select>
@@ -877,7 +880,11 @@ function Settings() {
         {/* Registry Bridge: on cellarion.app the card issues keys to self-hosters;
             on a self-hosted install it shows this server's own connection */}
         {isHostedOrigin(window.location.origin) ? <SelfHostedBridgeSection /> : <RegistryConnectionSection />}
+        {/* App keys for the Registry API are issued by cellarion.app, like bridge keys */}
+        {isHostedOrigin(window.location.origin) && <RegistryAppKeysSection />}
         <ClimateDevicesSection />
+        {/* Early access (flag cellarLights): renders nothing without it */}
+        <LightControllersSection />
       </SettingsGroup>
       )}
 
@@ -947,7 +954,7 @@ function Settings() {
               <Trans
                 i18nKey="settings.danger.scheduledFor"
                 components={{ strong: <strong /> }}
-                values={{ date: new Date(user.deletionScheduledFor).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) }}
+                values={{ date: formatDate(user.deletionScheduledFor, { year: 'numeric', month: 'long', day: 'numeric' }) }}
               >
                 Account deletion is scheduled for <strong>{'{{date}}'}</strong>. All your data will be permanently removed after this date.
               </Trans>

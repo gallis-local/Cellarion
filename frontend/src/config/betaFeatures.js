@@ -25,6 +25,12 @@ export function betaFeatureText(t, key) {
         description: t('earlyAccess.features.wallRack.description', 'Draw a whole wall of shelving as one rack. The wall is a grid of cells, and each box in it holds what yours does: an X of four triangles, a diagonal, a rack of single slots, shelves, an open bin, or a closed cupboard. A box can be several cells wide or high.'),
         where: t('earlyAccess.features.wallRack.where', 'On a cellar\'s Racks page, choose New rack and pick the type Wall.'),
       };
+    case 'cellarLights':
+      return {
+        name: t('earlyAccess.features.cellarLights.name', 'Cellar lights'),
+        description: t('earlyAccess.features.cellarLights.description', 'LED strips behind your bottles, driven by a small controller on your Wi-Fi. Set up which LEDs sit behind which place of a rack, then let the lights show where a bottle is, or colour your racks the way the Racks page does.'),
+        where: t('earlyAccess.features.cellarLights.where', 'In Settings, under AI & connections: Light controllers. Then on a cellar\'s Racks page, in a rack\'s tools (⋮): Set up lights. A bottle\'s page has Show in cellar in its ⋮ menu, and the Racks page and a cellar\'s bottle list have a Show on lights switch.'),
+      };
     default:
       return { name: key, description: '', where: '' };
   }

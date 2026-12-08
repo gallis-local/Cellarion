@@ -6,7 +6,7 @@ const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 const { rateLimitKey } = require('./utils/clientIp');
 const { requireAuth } = require('./middleware/auth');
-const { uploadsGuard, uploadsCacheHeaders, convertedPhotoFallback, isPublicUploadRead } = require('./middleware/uploadsStatic');
+const { uploadsGuard, uploadsCacheHeaders, convertedPhotoFallback, isPublicUploadRead, allowCrossOriginEmbedding } = require('./middleware/uploadsStatic');
 const { thumbnailHandler } = require('./services/thumbnails');
 const healthRoute = require('./routes/health');
 const siteRoute = require('./routes/site');
@@ -45,6 +45,8 @@ const importRoute = require('./routes/import');
 const importReceiptRoute = require('./routes/importReceipt');
 const cellarImportRoute = require('./routes/cellarImport');
 const racksRoute = require('./routes/racks');
+const rackLightMapRoute = require('./routes/rackLightMap');
+const cellarLightsRoute = require('./routes/cellarLights');
 const offlineRoute = require('./routes/offline');
 const openapiRoute = require('./routes/openapi');
 const inventoryRoute = require('./routes/inventory');
@@ -90,6 +92,8 @@ const bridgeV1Route = require('./routes/bridgeV1');
 const bridgeLocalRoute = require('./routes/bridge');
 const eventsRoute = require('./routes/events');
 const climateRoute = require('./routes/climate');
+const lightsRoute = require('./routes/lights');
+const lightsDeviceRoute = require('./routes/lightsDevice');
 const mcpRoute = require('./routes/mcp');
 const mcpOAuthRoute = require('./routes/mcpOAuth');
 const wellKnownOAuthRoute = require('./routes/wellKnownOAuth');
@@ -162,6 +166,9 @@ app.use('/api/bottles/import/sessions', express.json({ limit: '5mb' }));
 // coordinated batch-wide), so the limit must hold a large import — up to
 // MAX_IMPORT_SIZE (2000) items with notes. 8mb leaves comfortable headroom.
 app.use('/api/bottles/import', express.json({ limit: '8mb' }));
+// A program's bulk add carries up to BULK_ADD_MAX (services/apiNewWines)
+// bottles: that many worst-case bottles (the 10kb case below) fit in 1mb.
+app.use('/api/bottles/bulk-add', express.json({ limit: '1mb' }));
 // Mint-at-commit: POST /api/bottles may carry a `newWine` object (name/
 // producer/taxonomy strings, all capped at 200 chars) alongside the bottle
 // fields — a worst-case legitimate payload (5000-char notes + 20 grapes)
@@ -173,6 +180,12 @@ app.use('/api/wine-lists', express.json({ limit: '1mb' }));
 // Pick lists: up to 500 bottle ids per request (~14 kB of JSON) — past the
 // 10 kb default.
 app.use('/api/pick-lists', express.json({ limit: '32kb' }));
+// A rack's light map: one row for each rack row and a nudge for at most every
+// place (routes/rackLightMap). Above the rack rule below: the first parser wins.
+app.use('/api/racks/:id/light-map', express.json({ limit: '32kb' }));
+// A cellar's light scene names up to 500 bottles (~14 kB of JSON), the rack
+// search's finds (routes/cellarLights).
+app.use('/api/cellars/:id/lights', express.json({ limit: '32kb' }));
 // Racks: a wall's shape (up to 400 boxes), a zone's positions, and an
 // arrangement (the old and the new slot of every bottle in the rack, up to
 // routes/racks MAX_RACK_SLOTS of each) all pass the 10 kb default long
@@ -192,17 +205,21 @@ app.use('/api/mcp', express.json({ limit: '2mb' }));
 // Registry Bridge v1: a change check carries up to 5,000 wine ids (~130 kB
 // of JSON); everything else on the router is small. Registered above the
 // 10 kb default rule below (first express.json to parse wins).
-app.use('/api/bridge/v1/wines/changes', express.json({ limit: '256kb' }));
+// The same router is the Registry API for apps at /api/registry/v1 (below),
+// so each rule names both addresses.
+app.use(['/api/bridge/v1/wines/changes', '/api/registry/v1/wines/changes'], express.json({ limit: '256kb' }));
 // A forwarded wine request may carry the requester's label photos inline —
 // front and back — each up to the same 500,000-character cap a request has
 // here (services/accountOps).
-app.use('/api/bridge/v1/requests', express.json({ limit: '1200kb' }));
+app.use(['/api/bridge/v1/requests', '/api/registry/v1/requests'], express.json({ limit: '1200kb' }));
 // A contributed wine carries one label photo inline under the same cap, plus
 // its identity and up to 30 drink windows (services/registryContributionIntake).
-app.use('/api/bridge/v1/contributions', express.json({ limit: '700kb' }));
+app.use(['/api/bridge/v1/contributions', '/api/registry/v1/contributions'], express.json({ limit: '700kb' }));
 // A climate post may carry 100 readings (routes/climate INGEST_MAX_READINGS):
 // with timestamps and long channel names that passes 10 kB.
 app.use('/api/climate/ingest', express.json({ limit: '32kb' }));
+// A light controller's status report is a few hundred bytes (routes/lightsDevice).
+app.use('/api/lights/status', express.json({ limit: '4kb' }));
 // SuperAdmin → AI: a prompt save posts the whole prompt, and the longest cap
 // (config/constants PROMPT_MAX_LENGTHS, in characters) passes 10 kB once
 // accents and dashes take two or three bytes each.
@@ -287,10 +304,32 @@ const isMcp = (req) => {
     // install is ONE address for all its users, so the per-IP budgets here
     // would throttle a household as if it were a scraper. The router carries
     // its own per-address and per-key limiters plus daily quotas
-    // (routes/bridgeV1.js). Key MANAGEMENT (/api/bridge/keys) stays under
-    // the global limiters like every other logged-in route.
-    || p === '/api/bridge/v1' || p.startsWith('/api/bridge/v1/');
+    // (routes/bridgeV1.js); an app's server is one address for all its users
+    // in the same way, on the router's second address. Key MANAGEMENT
+    // (/api/bridge/keys) stays under the global limiters like every other
+    // logged-in route.
+    || p === '/api/bridge/v1' || p.startsWith('/api/bridge/v1/')
+    || p === '/api/registry/v1' || p.startsWith('/api/registry/v1/');
 };
+
+// The light-map set-up (routes/rackLightMap.js) lights one LED or one place
+// for every move of its slider and every step of its walk-through: a few
+// hundred requests in one sitting, and none of them stores anything. The
+// probe has its own limits there, for each address and for each person; the
+// guess of the rows changes nothing, a read sent as a POST like
+// /analytics/query below, so it counts as a read.
+const LIGHT_SET_UP = /^\/api\/racks\/[a-f0-9]{24}\/light-map\/(probe|suggest)$/;
+const lightSetUpStep = (req) => {
+  if (req.method !== 'POST') return null;
+  const m = LIGHT_SET_UP.exec(req.originalUrl.split('?')[0]);
+  return m ? m[1] : null;
+};
+// A cellar's light scene (routes/cellarLights.js) is sent again by the rack
+// view on every change of its search or its "Color by", and stores nothing.
+// Like the probe, it has its own limits there and is counted by neither of
+// these.
+const LIGHT_SCENE = /^\/api\/cellars\/[a-f0-9]{24}\/lights\/scene$/;
+const isLightScene = (req) => req.method === 'POST' && LIGHT_SCENE.test(req.originalUrl.split('?')[0]);
 
 // Global API rate limiter — default 200 requests per 15 min per IP (admin-configurable).
 // Reads of the public uploads mount don't count (isPublicUploadRead says why).
@@ -300,7 +339,7 @@ const apiLimiter = rateLimit({
   keyGenerator: (req) => rateLimitKey(req),
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req),
+  skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req) || lightSetUpStep(req) === 'probe' || isLightScene(req),
   handler: (req, res) => {
     logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'api', limit: rateLimitsConfig.get().api.max });
     res.status(429).json({ error: 'Too many requests, please try again later' });
@@ -330,6 +369,7 @@ const writeLimiter = rateLimit({
   // until real writes 429. It stays under apiLimiter like every other read.
   skip: (req) => isStripeWebhook(req) || isMcp(req) || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS'
     || (req.method === 'POST' && req.path === '/analytics/query')
+    || lightSetUpStep(req) !== null || isLightScene(req)
     || isCookielessRefresh(req),
   handler: (req, res) => {
     logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'write', limit: rateLimitsConfig.get().write.max });
@@ -345,14 +385,18 @@ app.use('/api/', writeLimiter);
 // (services/thumbnails). Mounted first so a thumbnail path never reaches the
 // plain static mount. A miss on a photo's pre-WebP address (x.png) is answered
 // with its converted file (x.webp) — convertedPhotoFallback, after the static
-// mount so it only runs on a miss.
+// mount so it only runs on a miss. Every answer here may be embedded by
+// another site (allowCrossOriginEmbedding): installs and apps show these photos.
+app.use('/api/uploads', allowCrossOriginEmbedding);
 app.use('/api/uploads/thumbs', thumbnailHandler);
 app.use('/api/uploads', uploadsGuard, express.static('/app/uploads', { setHeaders: uploadsCacheHeaders }), convertedPhotoFallback);
 
 // Routes
 app.use('/api/health', healthRoute);
-// The public API contract (openapi/document.js), for /developers and tools.
+// The public API contract (openapi/document.js), for /developers and tools,
+// and the Registry API's (openapi/registryDocument.js), for /developers/registry.
 app.use('/api/openapi.json', openapiRoute);
+app.use('/api/registry/openapi.json', openapiRoute.registryDocumentRoute);
 app.use('/api/site', siteRoute);
 app.use('/api/auth', authRoute);
 // SSO / OAuth endpoints (Google) live under the same /api/auth prefix. Mounted
@@ -361,6 +405,9 @@ app.use('/api/auth', authRoute);
 app.use('/api/auth', oauthRoute);
 app.use('/api/users', usersRoute);
 app.use('/api/wines', winesRoute);
+// Before the cellar routes: they authenticate every request they see
+// (routes/cellars.js router.use).
+app.use('/api/cellars/:id/lights', cellarLightsRoute);
 app.use('/api/cellars', cellarsRoute);
 app.use('/api/bottles', bottlesRoute);
 app.use('/api/wine-requests', wineRequestsRoute);
@@ -396,6 +443,9 @@ app.use('/api/wine-reports', wineReportsRoute);
 app.use('/api/bottles/import/receipt', importReceiptRoute);
 app.use('/api/bottles/import', importRoute);
 app.use('/api/cellar-import', cellarImportRoute);
+// Before the rack routes: they authenticate every request they see
+// (routes/racks.js router.use).
+app.use('/api/racks/:id/light-map', rackLightMapRoute);
 app.use('/api/racks', racksRoute);
 app.use('/api/offline', offlineRoute);
 // The integrations' inventory (Home Assistant): read-only, token-reachable
@@ -439,11 +489,18 @@ app.use('/api/stripe', stripeRoute);
 app.use('/api/tokens', tokensRoute);
 app.use('/api/bridge/keys', bridgeKeysRoute);
 app.use('/api/bridge/v1', bridgeV1Route);
+// The Registry API for other apps: the same protocol, where an app key's
+// replies carry the open layer of the Registry Data Terms.
+app.use('/api/registry/v1', bridgeV1Route);
 // The self-hosted side (status + adopt); mounted AFTER the two hosted-side
 // routers so /keys and /v1 keep matching their own mounts first.
 app.use('/api/bridge', bridgeLocalRoute);
 app.use('/api/events', eventsRoute);
 app.use('/api/climate', climateRoute);
+// The device routes first: the signed-in routes under the same prefix
+// authenticate every request they see (routes/lights.js router.use).
+app.use('/api/lights', lightsDeviceRoute);
+app.use('/api/lights', lightsRoute);
 // OAuth 2.1 authorization server for the MCP connector (DCR + PKCE + token
 // exchange). Mounted BEFORE /api/mcp so /api/mcp/oauth/* resolves here and does
 // not fall through to the (exact-path) MCP endpoint router.

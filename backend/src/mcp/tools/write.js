@@ -24,8 +24,8 @@ const { addBottle, updateBottleFields, markArrived } = require('../../services/b
 const { parseExpectedArrival } = require('../../utils/onOrder');
 const { ORDERED_STATUS } = require('../../config/constants');
 const { findLotSiblings, pickLotFields, LOT_FIELDS, LOT_FIELDS_ON_REQUEST, LOT_LIMIT } = require('../../services/bottleLot');
-const { resolveOrMintMcpWine } = require('../mintWine');
-const { isValidId } = require('../../utils/validation');
+const { resolveOrMintMcpWine, waitsForCheck, producerMissing } = require('../mintWine');
+const { isValidId, isRealDay } = require('../../utils/validation');
 const { decorateGrapes } = require('../../utils/grapeDisplay');
 const { parseCurrency } = require('../../config/currencies');
 const { isSafeUrl } = require('../../utils/sanitize');
@@ -99,13 +99,6 @@ registerTool({
   },
 });
 
-// True when a YYYY-MM-DD string names a day that exists: "2026-02-30" has
-// the right shape and is no date.
-function isRealDay(day) {
-  const d = new Date(`${day}T00:00:00.000Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === day;
-}
-
 registerTool({
   name: 'add_bottle',
   title: 'Add a bottle to a cellar (STEP 2)',
@@ -118,6 +111,8 @@ registerTool({
     'PRIVATE DRAFT — visible only to them, editable with update_wine_draft without any review, published to the ' +
     'shared registry with publish_wine when the record is complete (an untouched draft holding bottles publishes ' +
     'by itself after 7 days). Prefer it when the user is still gathering the facts of a wine the registry does not know. ' +
+    'Where the server checks new wines, a new_wine (not a draft) waits for a curator\'s check: the user\'s bottle and ' +
+    'wine work at once, other members see the wine once it is checked (wine_waiting_for_check in the answer). ' +
     'on_order:true adds a bottle that is bought but not delivered yet (en primeur, a pre-order, a delivery on its way): it ' +
     'stays out of the cellar counts, racks and suggestions until mark_arrived; expected_arrival is its month (YYYY-MM, ' +
     'update_bottle changes it). One call adds one bottle — call it again for each further bottle of an order. ' +
@@ -236,7 +231,7 @@ registerTool({
       peakUntil: args.peak_until,
       onOrder: args.on_order === true,
       expectedArrival: args.on_order === true ? args.expected_arrival : undefined,
-    }, ctx.req);
+    }, ctx.req, { via: 'mcp' });
     if (result.error) return fail('invalid_input', result.error.message);
     const { bottle } = result;
     // category "other" on a record the registry already had as wine: the
@@ -249,11 +244,14 @@ registerTool({
     }
 
     const wineDraft = wineDoc.draft === true;
-    // A draft is pending by invariant; "pending identity" here keeps its own
-    // meaning — the producer was missing and a curator finishes the row.
-    const pendingIdentity = wineDoc.pendingIdentity === true && !wineDraft;
+    // "Pending identity" keeps its own meaning — the producer was missing and
+    // a curator finishes the row; a draft or a wine waiting for a check with
+    // its producer is not that (mcp/mintWine).
+    const pendingIdentity = producerMissing(wineDoc);
+    const waitingForCheck = waitsForCheck(wineDoc);
+    const placedAs = bottle.status === ORDERED_STATUS ? 'saved on order' : 'in the cellar';
     const envelope = {
-      summary: `Added ${wineDoc.name} ${bottle.vintage} to "${access.cellar.name}"${bottle.status === ORDERED_STATUS ? ' — on order, not in the cellar until it arrives (mark_arrived)' : ''}${wineDraft ? (wineCreated ? ' (private draft wine — only you can see it; publish_wine when the record is complete)' : ' (on your private draft wine)') : wineCreated ? (pendingIdentity ? ' (registry wine filed for sommelier completion — no producer)' : ' (new registry wine created)') : ''}`,
+      summary: `Added ${wineDoc.name} ${bottle.vintage} to "${access.cellar.name}"${bottle.status === ORDERED_STATUS ? ' — on order, not in the cellar until it arrives (mark_arrived)' : ''}${wineDraft ? (wineCreated ? ' (private draft wine — only you can see it; publish_wine when the record is complete)' : ' (on your private draft wine)') : wineCreated ? (pendingIdentity ? ' (registry wine filed for sommelier completion — no producer)' : waitingForCheck ? ' (new registry wine — other members see it once a curator has checked it)' : ' (new registry wine created)') : ''}`,
       data: {
         bottle_id: bottle._id,
         // Only a wine read by its id asked for the style; a wine this call
@@ -265,7 +263,12 @@ registerTool({
         // shared registry content until a curator completes the identity.
         ...(pendingIdentity ? {
           wine_pending_identity: true,
-          note: `The wine could not be fully identified, so it is filed for sommelier completion: the bottle is ${bottle.status === ORDERED_STATUS ? 'saved on order' : 'in the cellar'} and works normally, but the wine is invisible to other users until a curator finishes it.`,
+          note: `The wine could not be fully identified, so it is filed for sommelier completion: the bottle is ${placedAs} and works normally, but the wine is invisible to other users until a curator finishes it.`,
+        } : {}),
+        // Not an error and nothing for the user to do: say only who sees it.
+        ...(waitingForCheck ? {
+          wine_waiting_for_check: true,
+          note: `The wine waits for a curator's check before it joins the shared registry: the bottle is ${placedAs} and works normally, and the user sees the wine, but other members do not until a curator has checked it.`,
         } : {}),
         ...(wineDraft ? {
           wine_draft: true,
@@ -303,22 +306,14 @@ const MCP_LOT_FIELDS = [...LOT_FIELDS, ...LOT_FIELDS_ON_REQUEST];
 const MCP_LOT_PARAMS = 'drink_from, drink_to, peak_from, peak_until, price, currency, notes, purchase_date, purchase_location, purchase_url';
 
 // bottle_size as a model says it: a volume ("1.5 L", "375ml") or a format
-// name ("Magnum"). The shared service maps anything it cannot parse to the
-// 750 ml default, which is right for a web form's own select but would turn
-// a model's "Magnum" into a standard bottle — so an unreadable size is
-// refused here instead, with the accepted sizes named.
-const { BOTTLE_SIZES, normalizeBottleSize } = require('../../config/bottleSizes');
-const SIZE_NAMES = {
-  split: '187ml', half: '375ml', 'half bottle': '375ml', demi: '375ml', 'half litre': '500ml', 'half liter': '500ml',
-  clavelin: '620ml', standard: '750ml', litre: '1000ml', liter: '1000ml', magnum: '1500ml',
-  'double magnum': '3000ml', imperial: '6000ml',
-};
+// name ("Magnum"), read by config/bottleSizes resolveBottleSize. The shared
+// service maps anything it cannot parse to the 750 ml default, which is right
+// for a web form's own select but would turn a model's "Magnum" into a
+// standard bottle — so an unreadable size is refused here instead, with the
+// accepted sizes named.
+const { BOTTLE_SIZES, resolveBottleSize } = require('../../config/bottleSizes');
 const SIZE_HELP = BOTTLE_SIZES.map((s) => s.code).join(', ') + ' (or a name: magnum, half, imperial…)';
-function resolveMcpBottleSize(input) {
-  const name = String(input).trim().toLowerCase().replace(/\s+/g, ' ');
-  if (SIZE_NAMES[name]) return SIZE_NAMES[name];
-  return normalizeBottleSize(input);
-}
+const resolveMcpBottleSize = resolveBottleSize;
 
 registerTool({
   name: 'update_bottle',
