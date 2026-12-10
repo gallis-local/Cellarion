@@ -1,4 +1,5 @@
-const { getOrCreateDailySnapshot, convertCurrency } = require('../utils/exchangeRates');
+const { getOrCreateDailySnapshot } = require('../utils/exchangeRates');
+const { paidPriceConverter } = require('../utils/paidPrice');
 const { toNormalized, bottleRating, RATING_BANDS, emptyBands, ratingBand } = require('../utils/ratingUtils');
 const { classifyMaturity, classifyPersonalWindow, buildProfileMap, resolveWindowForBottle } = require('../utils/maturityUtils');
 
@@ -58,10 +59,10 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     todayRates = snap?.rates || null;
   } catch (_) {}
 
-  const toTarget = (amount, fromCurrency) => {
-    if (!amount || !fromCurrency) return null;
-    return convertCurrency(amount, fromCurrency, targetCurrency, todayRates);
-  };
+  // What was paid converts at the rate of its day (utils/paidPrice), the same
+  // rule as the cellar overview and the MCP value report, so they all give
+  // the same total.
+  const paidIn = await paidPriceConverter([...activeBottles, ...consumedBottles], targetCurrency, todayRates);
 
   const now = new Date();
   now.setHours(0, 0, 0, 0);
@@ -100,7 +101,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     if (wd?._id) uniqueWineIds.add(wd._id.toString());
 
     if (b.price) {
-      const v = toTarget(b.price, b.currency || 'USD');
+      const v = paidIn(b);
       if (v != null) { totalValue += v; priceCount++; }
     }
 
@@ -203,6 +204,8 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     }
 
     if (maturityStatus === 'declining' || maturityStatus === 'late') {
+      // No rate for the bottle's currency means no price, not a price of 0.
+      const paid = paidIn(b);
       urgencyArr.push({
         // Bottle id lets API consumers (e.g. the Home Assistant card) act on the
         // item — consume via POST /api/bottles/:id/consume. Optional-chained so a
@@ -217,7 +220,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
         producer:      wd?.producer  || '',
         vintage:       b.vintage     || 'NV',
         type:          statType(wd),
-        price:         b.price ? Math.round((toTarget(b.price, b.currency || 'USD') ?? 0) * 100) / 100 : null,
+        price:         paid != null ? Math.round(paid * 100) / 100 : null,
         status:        maturityStatus,
       });
     }
@@ -233,13 +236,13 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     cellarMap[cid].count++;
     cellarMap[cid].maturity[maturityKey]++;
     if (b.price) {
-      const v = toTarget(b.price, b.currency || 'USD');
+      const v = paidIn(b);
       if (v != null) cellarMap[cid].value += v;
     }
     if (wd?._id) cellarMap[cid].wines.add(wd._id.toString());
 
     if (b.price && wd) {
-      const v = toTarget(b.price, b.currency || 'USD');
+      const v = paidIn(b);
       // id + cellarId: same reason as the urgency ladder's — together they
       // address the bottle's page (/cellars/:cellarId/bottles/:id), where the
       // owner sees its rack slot and label photo. Optional-chained so a missing
@@ -321,7 +324,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
 
     if (reason === 'drank' && b.consumedRating && b.price) {
       const type     = statType(b.wineDefinition);
-      const priceCvt = toTarget(b.price, b.currency || 'USD');
+      const priceCvt = paidIn(b);
       if (priceCvt && priceCvt > 0) {
         const normCR = toNormalized(b.consumedRating, b.consumedRatingScale || '5');
         if (!jpdByType[type]) jpdByType[type] = { ratingSum: 0, ratingCount: 0, priceSum: 0, priceCount: 0 };

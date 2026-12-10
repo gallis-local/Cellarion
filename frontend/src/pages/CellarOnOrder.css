@@ -51,7 +51,9 @@
 }
 
 .on-order-info h3 {
-  /* Keeps the heading font of the global h3, one step smaller. */
+  /* A wine name in a card: Inter, like the bottle card, one step
+     smaller than the global h3. */
+  font-family: var(--font-body);
   margin: 0 0 0.15rem;
   font-size: var(--font-size-300);
 }
@@ -182,13 +184,22 @@
   flex-shrink: 0;
 }
 
+/* Phone: Mark as arrived takes a row of its own, and the two changes,
+   used less often, share the row under it. Three equal buttons in one row
+   broke every label onto two lines. */
 @media (max-width: 560px) {
   .on-order-actions {
     width: 100%;
     flex-direction: row;
     flex-wrap: wrap;
   }
-  .on-order-actions .btn {
+  .on-order-arrive-btn {
+    flex-basis: 100%;
+  }
+  .on-order-change-btn {
     flex: 1;
+    white-space: nowrap;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
   }
 }

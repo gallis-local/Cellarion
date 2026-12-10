@@ -14,6 +14,7 @@ import CollapsibleBlock, { CollapseToggle } from '../components/CollapsibleBlock
 import { useCollapsedBlocks } from '../utils/collapsedBlocks';
 import Modal from '../components/Modal';
 import CellarPageHeader from '../components/CellarPageHeader';
+import WineHeader from '../components/WineHeader';
 import { cellarListFrom } from '../utils/useBackHere';
 import MaturityPhaseTable from '../components/bottle/MaturityPhaseTable';
 import MaturityTimeline from '../components/bottle/MaturityTimeline';
@@ -30,7 +31,7 @@ import PriceHistoryTimeline from '../components/bottle/PriceHistoryTimeline';
 import PriceTrackingToggle from '../components/bottle/PriceTrackingToggle';
 import { fetchRates } from '../utils/currency';
 import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPrompt';
-import { getMaturityStatus, maturityBadgeText, getPersonalWindowStatus, personalWindowBadgeText } from '../utils/drinkStatus';
+import { getMaturityStatus, getPersonalWindowStatus, personalWindowBadgeText } from '../utils/drinkStatus';
 import { bottleAnchorYear, getMaturityPhases, getPersonalWindowPhases } from '../utils/maturityUtils';
 import { totalsByCurrency } from '../utils/onOrder';
 import { isReserved, reservationSummary } from '../utils/reservation';
@@ -93,7 +94,7 @@ function CellarVintage() {
   const [error, setError] = useState(null);
   const [profile, setProfile] = useState(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
-  const [modal, setModal] = useState(null); // 'drink' | 'pickList' | 'edit' | 'editWindow' | 'add' | 'report' | 'reportWine' | 'recommend' | 'barcode'
+  const [modal, setModal] = useState(null); // 'drink' | 'pickList' | 'edit' | 'add' | 'report' | 'reportWine' | 'recommend' | 'barcode'
   const [priceHistory, setPriceHistory] = useState(null);
   const [rates, setRates] = useState(null);
   const [galleryEmpty, setGalleryEmpty] = useState(false);
@@ -101,6 +102,7 @@ function CellarVintage() {
   // remembered by address, so a new photo is tried again.
   const [failedHero, setFailedHero] = useState(null);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
   const galleryRef = useRef(null);
   const [addTemplate, setAddTemplate] = useState(null);
   const [moreOpen, setMoreOpen] = useState(null); // 'top' | 'bar'
@@ -113,8 +115,8 @@ function CellarVintage() {
   const [drunkNotice, setDrunkNotice] = useState(null);
   useEffect(() => { setDrunkNotice(null); }, [id, wineId, vintageParam]);
   useEffect(() => { if (notice) setDrunkNotice(null); }, [notice]);
-  // Early access (flag maturityTimeline): the vintage's own window slid on
-  // the timeline's bar, in place. It belongs to this vintage's bottles.
+  // The vintage's own window slid on the timeline's bar, in place. It
+  // belongs to this vintage's bottles.
   const [windowEdit, setWindowEdit] = useState(null);
   useEffect(() => { setWindowEdit(null); }, [id, wineId, vintageParam]);
   // Closing the editor hands the keyboard back to the window's action.
@@ -203,13 +205,13 @@ function CellarVintage() {
   const wine = data?.wine || null;
   const cellar = data?.cellar || null;
   const canEdit = !!cellar && ['owner', 'editor'].includes(cellar.userRole);
-  // Early access (flag pickLists): put bottles of this wine and year on a
-  // pick list from here, not only from each bottle's own page. Same rule as
-  // the bottle page: an owner or editor, bottles still in the cellar.
-  const pickListsOn = useFeature('pickLists');
-  const timelineOn = useFeature('maturityTimeline');
+  // Early access: the shared top of the vintage and bottle pages.
+  const wineHeaderOn = useFeature('wineHeader');
+  // Bottles of this wine and year go on a pick list from here, not only from
+  // each bottle's own page. Same rule as the bottle page: an owner or editor,
+  // bottles still in the cellar.
   const pickable = bottles.filter((b) => b.status === 'active');
-  const canPickList = pickListsOn && canEdit && pickable.length > 0;
+  const canPickList = canEdit && pickable.length > 0;
   const canSuggest = !!wine && !user?.isDemo && wine.draft !== true;
   const canAdd = canEdit && !!wine && !user?.isDemo && (bottles.length > 0 || !!data?.historyBottleId);
   const first = bottles[0] || null;
@@ -414,14 +416,12 @@ function CellarVintage() {
   const canEditVintage = canEdit && bottles.length > 0;
   const hasActions = canDrink || canEditVintage || canAdd || hasMore;
 
-  // The way to the vintage's own window, for whoever may edit it: Edit
-  // vintage opened at its drink-window years, or in early access the sliding
+  // The way to the vintage's own window, for whoever may edit it: the sliding
   // editor in place — from the window the bottles share, else from the
   // sommelier's reviewed years, else from this year.
   const thisYear = new Date().getFullYear();
   const ownLabels = personalPhaseLabels(t);
   const openWindowEditor = () => {
-    if (!timelineOn) { setModal('editWindow'); return; }
     const sommPhases = profileReviewed && !nvUnanchored ? getMaturityPhases(profile, ownLabels, anchorYear) : [];
     setWindowEdit(editorStart({ personalWindow: ownWindow, sommPhases, vintageYear: parseInt(vintage, 10), labels: ownLabels, year: thisYear }));
   };
@@ -515,24 +515,51 @@ function CellarVintage() {
           <button type="button" className="btn btn-small btn-secondary" style={{ marginLeft: '0.75rem' }} onClick={() => setError(null)}>✕</button>
         </div>
       )}
-      <CellarPageHeader
-        backTo={cellarList || `/cellars/${id}`}
-        backLabel={listIsThisCellar ? t('history.backTo', { cellarName: cellar?.name || '…' }) : t('bottleDetail.backToCellar', 'Back to cellar')}
-        title={title}
-        loading={loading}
-        userColor={cellar?.userColor}
-        // Which page this is, at a glance: the vintage, not one bottle — the
-        // bottle page carries the matching "Bottle" label.
-        subtitle={cellar ? (
-          <span className="page-kind-line">
-            <span className="page-kind">{t('cellarVintageBeta.kind', 'Vintage')}</span>
-            {bottles.length > 0
-              ? t('cellarVintageBeta.kindLine', { count: bottles.length, cellar: cellar.name })
-              : t('cellarVintageBeta.kindLineNone', 'This wine and year · none left in {{cellar}}', { cellar: cellar.name })}
-          </span>
-        ) : null}
-        actions={headerActions}
-      />
+      {wineHeaderOn ? (
+        // Early access (flag wineHeader): the wine first, as on a bottle's
+        // page; the wine card below goes, and the photo opens the gallery.
+        <WineHeader
+          backTo={cellarList || `/cellars/${id}`}
+          backLabel={listIsThisCellar ? t('history.backTo', { cellarName: cellar?.name || '…' }) : t('bottleDetail.backToCellar', 'Back to cellar')}
+          actions={headerActions}
+          badge={<BetaBadge feature="wineHeader" note={t('wineHeader.betaNote', 'The wine first, the same on the vintage page and a bottle\'s page.')} />}
+          loading={loading}
+          title={title}
+          userColor={cellar?.userColor}
+          origin={wine ? <>
+            {/* A wine whose producer is not confirmed yet says so, as on a bottle's page. */}
+            {wine.producer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
+            {[wine.region?.name, wine.country?.name].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
+          </> : null}
+          kind={t('cellarVintageBeta.kind', 'Vintage')}
+          wine={wine}
+          vintage={vintage}
+          line={cellar ? (bottles.length > 0
+            ? t('cellarVintageBeta.kindLine', { count: bottles.length, cellar: cellar.name })
+            : t('cellarVintageBeta.kindLineNone', 'This wine and year · none left in {{cellar}}', { cellar: cellar.name })) : null}
+          photoSrc={heroSrc}
+          onOpenPhoto={() => setPhotosOpen(true)}
+        />
+      ) : (
+        <CellarPageHeader
+          backTo={cellarList || `/cellars/${id}`}
+          backLabel={listIsThisCellar ? t('history.backTo', { cellarName: cellar?.name || '…' }) : t('bottleDetail.backToCellar', 'Back to cellar')}
+          title={title}
+          loading={loading}
+          userColor={cellar?.userColor}
+          // Which page this is, at a glance: the vintage, not one bottle — the
+          // bottle page carries the matching "Bottle" label.
+          subtitle={cellar ? (
+            <span className="page-kind-line">
+              <span className="page-kind">{t('cellarVintageBeta.kind', 'Vintage')}</span>
+              {bottles.length > 0
+                ? t('cellarVintageBeta.kindLine', { count: bottles.length, cellar: cellar.name })
+                : t('cellarVintageBeta.kindLineNone', 'This wine and year · none left in {{cellar}}', { cellar: cellar.name })}
+            </span>
+          ) : null}
+          actions={headerActions}
+        />
+      )}
 
       {/* No cellar menu here: it belongs to the cellar, not to the wine, and
           "Back to the cellar" above already leads there. */}
@@ -573,7 +600,7 @@ function CellarVintage() {
               </div>
               <div id="cvb-wine-body" className="cvb-section-body" hidden={isCollapsed('vintage.wine')}>
               {wine && !user?.isDemo && <OwnerInquiryCard apiFetch={apiFetch} wineId={wine._id} />}
-              {wine && (
+              {wine && !wineHeaderOn && (
                 <div className="card cvb-wine">
                   {/* This vintage's photos (the bottle page's gallery, through a
                       bottle of the vintage), else the hero in the cards' order;
@@ -662,21 +689,15 @@ function CellarVintage() {
                       </div>
                     ) : (
                       <div className="bd-maturity-reviewed">
-                        {timelineOn && !nvUnanchored ? (
-                          <>
-                            <BetaBadge feature="maturityTimeline" note={t('bottleDetail.maturityTimelineBeta', 'The drink window as a timeline is in early access.')} />
-                            <MaturityTimeline
-                              profile={profile}
-                              anchorYear={anchorYear}
-                              status={maturityStatus}
-                              details={<MaturityPhaseTable profile={profile} anchorYear={anchorYear} />}
-                            />
-                          </>
-                        ) : (
-                          <>
-                            {maturityStatus && <span className={`maturity-badge maturity-badge--${maturityStatus.status}`}>{maturityBadgeText(maturityStatus, t)}</span>}
-                            {!nvUnanchored && <MaturityPhaseTable profile={profile} anchorYear={anchorYear} />}
-                          </>
+                        {/* An NV window with no purchase year to count from
+                            has no years to draw, and no status. */}
+                        {!nvUnanchored && (
+                          <MaturityTimeline
+                            profile={profile}
+                            anchorYear={anchorYear}
+                            status={maturityStatus}
+                            details={<MaturityPhaseTable profile={profile} anchorYear={anchorYear} />}
+                          />
                         )}
                         {profile.sommNotes && <p className="bd-maturity-notes">{profile.sommNotes}</p>}
                       </div>
@@ -712,7 +733,7 @@ function CellarVintage() {
                         {t('cellarVintageBeta.notSet', 'Not set yet.')}
                         {windowLink(t('bottleDetail.windowSetOwn', 'Set your own window'), { afterSentence: true })}
                       </span>
-                    ) : timelineOn && ownWindow ? (
+                    ) : ownWindow ? (
                       // The bottle page's own-window timeline, its status on the marker.
                       <>
                         <MaturityTimeline
@@ -901,11 +922,10 @@ function CellarVintage() {
         {modal === 'pickList' && (
           <AddToPickListModal choices={pickable} onClose={() => setModal(null)} onDone={() => setModal(null)} />
         )}
-        {(modal === 'edit' || modal === 'editWindow') && (
+        {modal === 'edit' && (
           <EditVintageModal
             bottles={bottles}
             title={title}
-            focus={modal === 'editWindow' ? 'drinkWindow' : null}
             onClose={() => setModal(null)}
             onDone={() => { setModal(null); setNotice(t('cellarVintageBeta.savedNote', 'Saved for the vintage.')); load(); }}
           />
@@ -959,6 +979,20 @@ function CellarVintage() {
         )}
         {/* A photo of this vintage's label: filed under a bottle of the
             vintage, shown on every bottle of it, reviewed before others see it. */}
+        {/* The shared top's photo: this vintage's gallery, else the hero
+            with its credit. */}
+        {photosOpen && (
+          <Modal title={t('wineHeader.photos', 'Photos')} onClose={() => setPhotosOpen(false)} showClose trapFocus>
+            {photoBottleId && !galleryEmpty ? (
+              <ImageGallery ref={galleryRef} bottleId={photoBottleId} vintage={vintage} vintageScope size="large" onEmpty={() => setGalleryEmpty(true)} />
+            ) : heroSrc && (
+              <div className="bd-wine-image-wrap">
+                <AuthImage src={heroSrc} alt={title} className="bd-wine-image" />
+                {heroCredit && <span className="bd-wine-image-credit">{heroCredit}</span>}
+              </div>
+            )}
+          </Modal>
+        )}
         {photoOpen && wine && photoBottleId && (
           <Modal title={t('cellarVintageBeta.addPhoto', 'Add a photo of this vintage')} onClose={closePhoto} showClose trapFocus>
             <p className="cvb-photo-hint">{t('cellarVintageBeta.photoHint', 'A photo of this vintage’s label. It shows on all your bottles of this vintage.')}</p>

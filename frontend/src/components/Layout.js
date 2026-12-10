@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
@@ -17,6 +17,14 @@ import { useOfflineNow, isOfflineCapablePage } from '../utils/useOfflineNow';
 import { useFeature } from '../utils/featureFlags';
 import './Layout.css';
 
+// The invitation to Your year in wine asks once, on the first opening after
+// New Year. Its code is fetched only where the feature is on, and an
+// invitation that cannot be fetched is skipped: it never takes the app down.
+// A failed fetch answers with an error or, when index.js cancels it to reload
+// the app once, with nothing.
+const NO_INVITE = { default: () => null };
+const YearInWineInvite = lazy(() => import('./yearInWine/YearInWineInvite').then((mod) => mod || NO_INVITE, () => NO_INVITE));
+
 const LOGO_LIGHT_WEBP = '/cellarion-logo-light.webp';
 const LOGO_DARK_WEBP  = '/cellarion-logo-dark.webp';
 const LOGO_LIGHT_PNG  = '/cellarion-logo-light.png';
@@ -24,7 +32,7 @@ const LOGO_DARK_PNG   = '/cellarion-logo-dark.png';
 
 function Layout({ children }) {
   const { t } = useTranslation();
-  const pickListsOn = useFeature('pickLists');
+  const yearInWineOn = useFeature('yearInWine');
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -127,15 +135,12 @@ function Layout({ children }) {
                 >
                   {t('nav.wishlist')}
                 </Link>
-                {/* Early access (flag pickLists). */}
-                {pickListsOn && (
-                  <Link
-                    to="/pick-lists"
-                    className={`nav-link ${isActive('/pick-lists') ? 'active' : ''}`}
-                  >
-                    {t('nav.pickLists', 'Pick lists')}
-                  </Link>
-                )}
+                <Link
+                  to="/pick-lists"
+                  className={`nav-link ${isActive('/pick-lists') ? 'active' : ''}`}
+                >
+                  {t('nav.pickLists', 'Pick lists')}
+                </Link>
                 <Link
                   to="/recommendations"
                   className={`nav-link ${isActive('/recommendations') ? 'active' : ''}`}
@@ -315,7 +320,7 @@ function Layout({ children }) {
               <Link to="/settings" className={`mobile-menu-link ${isActive('/settings') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.settings')}</Link>
               <Link to="/community/discussions" className={`mobile-menu-link ${isActive('/community') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.community')}</Link>
               <Link to="/wishlist" className={`mobile-menu-link ${isActive('/wishlist') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.wishlist')}</Link>
-              {pickListsOn && <Link to="/pick-lists" className={`mobile-menu-link ${isActive('/pick-lists') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.pickLists', 'Pick lists')}</Link>}
+              <Link to="/pick-lists" className={`mobile-menu-link ${isActive('/pick-lists') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.pickLists', 'Pick lists')}</Link>
               <Link to="/recommendations" className={`mobile-menu-link ${isActive('/recommendations') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.recommendations')}</Link>
               <Link to="/journal" className={`mobile-menu-link ${isActive('/journal') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.journal')}</Link>
               <Link to="/restock" className={`mobile-menu-link ${isActive('/restock') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.restock')}</Link>
@@ -397,6 +402,8 @@ function Layout({ children }) {
       <OfflineBanner />
       {/* The installed app asks once whether to keep the cellar offline */}
       <OfflinePrompt />
+      {/* The first opening after New Year: an invitation to the year that just ended */}
+      {user && yearInWineOn && <Suspense fallback={null}><YearInWineInvite /></Suspense>}
 
       <main id="main-content" className="main-content" tabIndex={-1}>
         {/* Offline: a page that needs the network gets a calm notice instead of

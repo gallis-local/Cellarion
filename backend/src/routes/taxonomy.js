@@ -20,6 +20,7 @@ const { loadTerms } = require('../services/sweetnessOps');
 const WineDefinition = require('../models/WineDefinition');
 const { parsePagination } = require('../utils/pagination');
 const { baseLanguage, localizedName } = require('../utils/localizedName');
+const { intlCountryName } = require('../utils/intlCountryName');
 const { rateLimitKey } = require('../utils/clientIp');
 const { requireAuth } = require('../middleware/auth');
 
@@ -49,9 +50,18 @@ router.use(limiter);
 const listCache = new Map(); // key -> { at, body }
 const LIST_CACHE_TTL_MS = 10 * 60 * 1000;
 
+// The display-name maps, one per language asked for, kept apart from the
+// list bodies: the language comes from the query string, so how many keys
+// there are is the caller's to choose. At the cap the map starts over, as
+// the stats overview cache does; the app ships a handful of languages, and
+// starting over here never drops the list aggregations.
+const displayNamesCache = new Map(); // lang -> { at, body }
+const DISPLAY_NAMES_MAX_LANGUAGES = 32;
+
+const fresh = (entry) => (entry && Date.now() - entry.at < LIST_CACHE_TTL_MS ? entry.body : null);
+
 function getCachedList(key) {
-  const entry = listCache.get(key);
-  return entry && Date.now() - entry.at < LIST_CACHE_TTL_MS ? entry.body : null;
+  return fresh(listCache.get(key));
 }
 
 /**
@@ -86,6 +96,7 @@ async function countWinesBy(field, { unwind = false } = {}) {
  */
 function clearTaxonomyListCache() {
   listCache.clear();
+  displayNamesCache.clear();
 }
 
 // Shared wine projection for public lists
@@ -123,7 +134,9 @@ const winesFilter = (base, offset) => (offset < CANARY_DEPTH ? { ...base, canary
  * countries, so byName is a display convenience — byId is the authority.
  *
  * Only translated entries are included, so an untranslated language returns
- * empty maps and costs the client nothing.
+ * empty maps and costs the client nothing. A country with an ISO code and no
+ * stored name in this language gets ICU's name for it, so every language the
+ * app ships has country names without anyone typing them in.
  */
 router.get('/display-names', async (req, res) => {
   try {
@@ -135,8 +148,7 @@ router.get('/display-names', async (req, res) => {
       return res.json({ lang: lang || null, byId: {}, byName: {}, total: 0 });
     }
 
-    const cacheKey = `display-names:${lang}`;
-    const cached = getCachedList(cacheKey);
+    const cached = fresh(displayNamesCache.get(lang));
     res.set('Cache-Control', 'public, max-age=3600');
     if (cached) return res.json(cached);
 
@@ -145,15 +157,28 @@ router.get('/display-names', async (req, res) => {
     // maps hold one short string per shipped language. The FILTER is dotted
     // (queries on Map paths are well defined) so only translated docs are read.
     const field = `translations.${lang}`;
+    const translated = { [field]: { $exists: true, $ne: '' } };
+    // Countries are also read when they have an ISO code: one without a
+    // stored name in this language takes it from ICU (utils/intlCountryName).
+    // There are a few dozen countries, so this stays a small read.
     const [countries, regions] = await Promise.all([
-      Country.find({ [field]: { $exists: true, $ne: '' } }).select('name translations').lean(),
-      Region.find({ [field]: { $exists: true, $ne: '' } }).select('name translations').lean(),
+      Country.find({ $or: [translated, { code: { $exists: true, $ne: '' } }] }).select('name code translations').lean(),
+      Region.find(translated).select('name translations').lean(),
     ]);
 
     const byId = {};
     const byName = {};
-    for (const doc of [...countries, ...regions]) {
-      const value = localizedName(doc, lang);
+    const withName = (doc, fromIntl) => {
+      // A stored translation goes first: localizedName returns the canonical
+      // name when there is none, and only then is ICU asked.
+      const stored = localizedName(doc, lang);
+      return stored !== doc.name ? stored : (fromIntl && fromIntl(doc, lang)) || stored;
+    };
+    const named = [
+      ...countries.map((doc) => [doc, withName(doc, intlCountryName)]),
+      ...regions.map((doc) => [doc, withName(doc)]),
+    ];
+    for (const [doc, value] of named) {
       // localizedName falls back to the canonical name, so an equal value means
       // "not actually translated" and has no business in an override map.
       if (!value || value === doc.name) continue;
@@ -162,7 +187,8 @@ router.get('/display-names', async (req, res) => {
     }
 
     const body = { lang, byId, byName, total: Object.keys(byId).length };
-    listCache.set(cacheKey, { at: Date.now(), body });
+    if (displayNamesCache.size >= DISPLAY_NAMES_MAX_LANGUAGES) displayNamesCache.clear();
+    displayNamesCache.set(lang, { at: Date.now(), body });
     res.json(body);
   } catch (err) {
     console.error('[taxonomy] display-names error:', err);

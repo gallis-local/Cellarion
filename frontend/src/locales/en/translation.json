@@ -174,6 +174,8 @@
       "lights_status_invalid": "The light controller sent a status report Cellarion cannot read.",
       "lights_streams_full": "The server is busy. Try again in a minute.",
       "cellar_not_found": "This cellar is no longer there, or it is not shared with you.",
+      "import_already_started": "This import was already sent and may still be running. Open the cellar in a few minutes to see which bottles arrived before you import the file again.",
+      "import_already_done": "This import has already been added to the cellar. Open the cellar to see the bottles.",
       "rack_not_found": "This rack is no longer there.",
       "lights_rack_not_supported": "Lights cannot be set up for this kind of rack yet. They work with grid racks and with shelves that hold one bottle in each place.",
       "lights_map_edit_denied": "Only an owner or an editor of this cellar can set up its lights.",
@@ -1436,23 +1438,18 @@
     "lotFailed": "This bottle is saved, but applying to the other bottles failed: {{error}}",
     "consumeReservedWarning": "This bottle is {{reservation}}. Removing it will end that plan — continue only if you're sure.",
     "personalWindow": "Your Drink Window",
-    "yourWindow": "your window",
     "yourWindowTooltip": "This status comes from your own drink window for this bottle, not the sommelier profile.",
     "personalNotReady": "Not ready — from {{year}}",
     "personalEarly": "Early — peak from {{year}}",
     "personalLate": "Late — past its peak",
     "personalDrinkNow": "Drink now",
     "personalPast": "Declining — past your window",
-    "windowFromYear": "from {{year}}",
-    "windowUntilYear": "until {{year}}",
     "personalPhaseDrink": "Ready to drink",
     "windowAdjust": "Adjust",
     "windowAdjustLabel": "Adjust your drink window",
     "windowSetOwn": "Set your own window",
-    "windowSetOwnDrink": "Set your own drink window",
     "windowChange": "Change",
     "windowChangeLabel": "Change your drink window",
-    "windowAdjustBeta": "Sliding your own drink window is in early access.",
     "windowAdjustHint": "Drag a handle, or use the arrow keys, one year at a time.",
     "windowHandleDrinkFrom": "Drink from",
     "windowHandlePeakFrom": "Peak from",
@@ -1515,7 +1512,6 @@
     "maturityPhaseEarly": "Early",
     "maturityPhasePeak": "Peak ⭐",
     "maturityPhaseLate": "Late",
-    "maturityTimelineBeta": "The drink window as a timeline is in early access.",
     "maturityShowDetails": "Show details",
     "maturityHideDetails": "Hide details",
     "rackSlot": "slot",
@@ -3575,7 +3571,7 @@
       "decliningLate": "Declining / Late",
       "pastPrime": "{{count}} declining",
       "atPeak": "{{count}} at peak",
-      "estValue": "Est. Collection Value",
+      "estValue": "What you paid",
       "avgPerBottle": "avg {{price}} / bottle",
       "totalConsumed": "Total Consumed",
       "bottlesDrunk": "Bottles Drunk",
@@ -3585,7 +3581,7 @@
     },
     "footnote": {
       "activeOnly": "Active bottles only",
-      "pricesConverted": "Prices converted using today's exchange rates to {{currency}}",
+      "pricesConverted": "What you paid is converted to {{currency}} at the exchange rate of the day you bought it",
       "maturityData": "Maturity data from sommelier profiles",
       "ownedOnly": "Only your owned cellars are included"
     },
@@ -4323,8 +4319,6 @@
       "pickLists": {
         "title": "Pick lists",
         "summary": "The bottles you are about to fetch, with the cellar, rack and slot of each.",
-        "earlyTitle": "Pick lists (early access)",
-        "earlyNote": "Pick lists are an early-access preview. To try them, turn on Settings → Early access → \"Show me new features before everyone else\".",
         "d1": "Add bottles: in your cellar, tap Select, tick the bottles and choose \"Pick list\". Or tap ⋮ → \"Add to pick list\" on a bottle's page or a wine and vintage page.",
         "d2": "Choose a list, or \"New pick list…\" to start one and give it a name, for example Saturday dinner.",
         "d3": "Your lists are under Pick lists in the menu. Each one shows where every bottle sits, in the order you walk past them.",
@@ -5569,7 +5563,7 @@
       "validationFailed": "Validation failed (HTTP {{status}})",
       "validationNetwork": "Network error during validation",
       "importFailed": "Import failed",
-      "importNetwork": "Network error during import",
+      "importNetwork": "Cellarion did not answer. The import may still be running: open the cellar in a few minutes to see which bottles arrived before you import again.",
       "tooManyRows": "Cannot import {{count}} rows in one run — the cap is {{max}}. Skip rows during review, or split the file and import the rest in a second run.",
       "ctErrorPage": "This file is a CellarTracker error page, not an export — log in to CellarTracker and re-export.",
       "ctAvailability": "This is CellarTracker's Availability table — drinking-window statistics, not a cellar export. Export the List or Inventory table instead.",
@@ -6671,16 +6665,6 @@
     "feedbackSent": "Your feedback is with the Cellarion team. The answer comes like a support reply: in the app under Support, and by email unless you turned those off.",
     "openSupport": "Open Support",
     "features": {
-      "pickLists": {
-        "name": "Pick lists",
-        "description": "Make a list of the bottles you are about to fetch — for a dinner, a tasting, or what to drink next — and see the cellar, rack and slot of each, in the order you walk past them. Tick bottles off as you pick them, print the list, and mark the picked ones as drunk in one go.",
-        "where": "In your cellar, tap Select, pick bottles and choose Pick list, or use ⋮ → Add to pick list on a bottle's page. Your lists are under Pick lists in the menu."
-      },
-      "maturityTimeline": {
-        "name": "Drink window as a timeline",
-        "description": "See a wine's drink window as one bar — early, peak and late — with a marker on this year, so you can tell at a glance how far the wine has come. The exact years stay listed below it.",
-        "where": "On a bottle's page and a vintage's page, under Aging & Maturity."
-      },
       "wallRack": {
         "name": "A wall built from boxes",
         "description": "Draw a whole wall of shelving as one rack. The wall is a grid of cells, and each box in it holds what yours does: an X of four triangles, a diagonal, a rack of single slots, shelves, an open bin, or a closed cupboard. A box can be several cells wide or high.",
@@ -6690,7 +6674,202 @@
         "name": "Cellar lights",
         "description": "LED strips behind your bottles, driven by a small controller on your Wi-Fi. Set up which LEDs sit behind which place of a rack, then let the lights show where a bottle is, or colour your racks the way the Racks page does.",
         "where": "In Settings, under AI & connections: Light controllers. Then on a cellar's Racks page, in a rack's tools (⋮): Set up lights. A bottle's page has Show in cellar in its ⋮ menu, and the Racks page and a cellar's bottle list have a Show on lights switch."
+      },
+      "wineHeader": {
+        "name": "One top for the vintage and bottle pages",
+        "description": "The wine first: its name and vintage, who made it and where, and a small photo you can tap to see them all. The vintage page and a bottle's page show it the same way, so the tasting profile is closer to the top on a phone.",
+        "where": "At the top of a vintage's page and a bottle's page. Add a photo is in the ⋮ menu."
+      },
+      "yearInWine": {
+        "name": "Your year in wine",
+        "description": "Your year from your own bottles: what you opened and added, the grape, region and country you drank most, your best bottle and the one you waited longest for. A short run-through you can skip, and a picture to share, with or without what it cost.",
+        "where": "At the top of the Statistics page."
       }
+    }
+  },
+  "wineHeader": {
+    "openPhotos": "Show the photos",
+    "photos": "Photos",
+    "betaNote": "The wine first, the same on the vintage page and a bottle's page."
+  },
+  "yearInWine": {
+    "title": "Your year in wine",
+    "pageTitle": "Your year in wine {{year}}",
+    "betaNote": "Your year from your own bottles, in early access.",
+    "loading": "Gathering your year…",
+    "empty": "Nothing was logged in {{year}}: no bottle came in and none went out.",
+    "emptyCta": "Go to your cellars",
+    "watchAgain": "Play the run-through again",
+    "entry": "Your year in wine →",
+    "banner": {
+      "ready": "Your {{year}} in wine is ready",
+      "opens": "Your {{year}} in wine opens on 1 January",
+      "cta": "See it"
+    },
+    "invite": {
+      "lead": "About a minute through your year: what you opened, what you drank most, and a few things you did not expect.",
+      "where": "You can find it later at the top of the Statistics page.",
+      "later": "Not now"
+    },
+    "story": {
+      "label": "Your year in wine, card by card",
+      "progress": "Card {{n}} of {{total}}",
+      "skip": "Skip",
+      "back": "Back",
+      "next": "Next",
+      "pause": "Pause",
+      "play": "Play"
+    },
+    "intro": {
+      "lead": "Your year, from the bottles you logged.",
+      "firstYear": "Your first year with Cellarion, from the bottles you logged."
+    },
+    "opened": {
+      "title": "What you opened",
+      "drank_one": "bottle drunk",
+      "drank_other": "bottles drunk",
+      "gifted_one": "{{count}} bottle given away",
+      "gifted_other": "{{count}} bottles given away",
+      "sold_one": "{{count}} bottle sold",
+      "sold_other": "{{count}} bottles sold",
+      "other_one": "{{count}} bottle left another way",
+      "other_other": "{{count}} bottles left another way",
+      "each": "One bottle here stands for {{n}}",
+      "added_one": "{{count}} bottle added",
+      "added_other": "{{count}} bottles added",
+      "grew_one": "Your cellar grew by {{count}} bottle",
+      "grew_other": "Your cellar grew by {{count}} bottles",
+      "shrank_one": "Your cellar is {{count}} bottle lighter",
+      "shrank_other": "Your cellar is {{count}} bottles lighter",
+      "same": "As many bottles came in as went out"
+    },
+    "length": {
+      "title": "End to end",
+      "lead_one": "your {{count}} bottle, laid end to end",
+      "lead_other": "your {{count}} bottles, laid end to end",
+      "than": {
+        "bicycle": "Longer than a bicycle",
+        "car": "Longer than a car",
+        "bus": "Longer than a city bus",
+        "bowlingLane": "Longer than a bowling lane",
+        "blueWhale": "Longer than a blue whale",
+        "pool": "Longer than an Olympic pool",
+        "jumboJet": "Longer than a jumbo jet",
+        "footballPitch": "Longer than a football pitch"
+      }
+    },
+    "colours": {
+      "title": "Your year in colour"
+    },
+    "bubbles": {
+      "title": "Bubbles",
+      "lead_one": "bubbles, from your {{count}} sparkling bottle",
+      "lead_other": "bubbles, from your {{count}} sparkling bottles",
+      "note": "About a million rise in every glass."
+    },
+    "world": {
+      "title": "Around the world"
+    },
+    "timeTravel": {
+      "title": "Time travel",
+      "years_one": "year",
+      "years_other": "years",
+      "lead": "The age of every bottle you drank, added together.",
+      "back": "Counted back from {{year}}, that is the year {{to}}.",
+      "backBc": "Counted back from {{year}}, that is {{to}} BC.",
+      "bc": "{{year}} BC"
+    },
+    "weight": {
+      "title": "Heavy lifting",
+      "lead_one": "the {{count}} bottle you added, full",
+      "lead_other": "the {{count}} bottles you added, full",
+      "than": {
+        "watermelon": "Heavier than a watermelon",
+        "dog": "Heavier than a Labrador",
+        "panda": "Heavier than a giant panda",
+        "piano": "Heavier than an upright piano",
+        "bear": "Heavier than a brown bear",
+        "horse": "Heavier than a horse",
+        "car": "Heavier than a small car"
+      }
+    },
+    "months": {
+      "title": "Month by month",
+      "peak_one": "Your biggest month was {{month}}: {{count}} bottle",
+      "peak_other": "Your biggest month was {{month}}: {{count}} bottles"
+    },
+    "favourites": {
+      "title": "What you drank most",
+      "grape": "Grape",
+      "region": "Region",
+      "country": "Country",
+      "countries_one": "From {{count}} country",
+      "countries_other": "From {{count}} countries"
+    },
+    "best": {
+      "title": "Your best bottle"
+    },
+    "patience": {
+      "title": "Worth the wait"
+    },
+    "oldest": {
+      "title": "The oldest vintage you opened",
+      "age_one": "{{count}} year old",
+      "age_other": "{{count}} years old"
+    },
+    "longest": {
+      "title": "The one you waited longest for",
+      "years_one": "year of waiting",
+      "years_other": "years of waiting",
+      "months_one": "month of waiting",
+      "months_other": "months of waiting",
+      "days_one": "day of waiting",
+      "days_other": "days of waiting"
+    },
+    "window": {
+      "title": "Opened at the right time",
+      "share_one": "of the bottle with a drink window was opened inside it",
+      "share_other": "of the {{count}} bottles with a drink window were opened inside it",
+      "atPeak_one": "{{count}} at its peak",
+      "atPeak_other": "{{count}} at their peak",
+      "tooYoung_one": "{{count}} opened before its window",
+      "tooYoung_other": "{{count}} opened before their window",
+      "past_one": "{{count}} opened after its window",
+      "past_other": "{{count}} opened after their window"
+    },
+    "money": {
+      "title": "What it cost",
+      "dare": "Do you want to know?",
+      "show": "Show me",
+      "decline": "I'd rather not know",
+      "declined": "Fair enough. It stays covered.",
+      "changedMind": "Show me after all",
+      "spent": "Bought this year",
+      "drank": "Paid for what you drank",
+      "gifted": "Given away",
+      "perBottle": "{{amount}} a bottle",
+      "perGlass": "{{amount}} a glass",
+      "priciest": "The dearest bottle you drank: {{name}}, {{price}}.",
+      "basedOn": "(from the {{priced}} of {{of}} bottles with a price)"
+    },
+    "outro": {
+      "cheers": "Here's to {{year}}",
+      "lead": "All of it from the bottles you logged."
+    },
+    "share": {
+      "title": "Share your year",
+      "private": "The picture is made on this device. Nothing leaves it unless you share it.",
+      "withoutCost": "Without what it cost",
+      "withCost": "With what it cost",
+      "costCovered": "To add what it cost, open the cost card above first.",
+      "preview": "The picture to share",
+      "share": "Share",
+      "download": "Download image",
+      "working": "Making the picture…",
+      "failed": "The picture could not be made. Please try again.",
+      "added_one": "{{count}} added",
+      "added_other": "{{count}} added",
+      "best": "Best bottle"
     }
   },
   "cellarLights": {
@@ -6908,7 +7087,6 @@
     "whichBottles": "Which bottles?",
     "chooseTitle": "Choose the bottles to add",
     "title": "Pick lists",
-    "betaNote": "Pick lists are in early access.",
     "intro": "A pick list is the bottles you are about to fetch — for a dinner, a tasting, or what to drink next — with the cellar, rack and slot of each, in the order you walk past them. To add bottles, tap Select in your cellar, pick them and choose Pick list, or use ⋮ on a bottle's page.",
     "none": "No pick lists yet.",
     "countLine_one": "{{count}} bottle · {{picked}} picked",

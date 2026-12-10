@@ -331,14 +331,14 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
             <Link to={`/cellars/${cellarId}/bottles/${first._id}`}>{name}</Link>
           </h3>
           {producer && <p className="on-order-producer">{producer}</p>}
-          <div className="on-order-meta">
+          <div className="on-order-meta dot-list">
             <span>{formatVintage(first.vintage || 'NV', t)}</span>
-            {first.bottleSize && first.bottleSize !== '750ml' && <span>· {first.bottleSize}</span>}
-            <span className="on-order-qty">· {t('onOrder.qty', { count })}</span>
+            {first.bottleSize && first.bottleSize !== '750ml' && <span>{first.bottleSize}</span>}
+            <span className="on-order-qty">{t('onOrder.qty', { count })}</span>
             {first.price != null && first.price !== '' && (
-              <span>· {t('onOrder.pricePerBottle', { price: `${first.price} ${first.currency || ''}`.trim() })}</span>
+              <span>{t('onOrder.pricePerBottle', { price: `${first.price} ${first.currency || ''}`.trim() })}</span>
             )}
-            {first.purchaseLocation && <span>· {first.purchaseLocation}</span>}
+            {first.purchaseLocation && <span>{first.purchaseLocation}</span>}
           </div>
           <p className={`on-order-expected${late ? ' is-late' : ''}`}>
             {month
@@ -351,10 +351,10 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
             <button type="button" className="btn btn-primary btn-small on-order-arrive-btn" onClick={() => { setHowMany(count); setPanel('arrive'); }}>
               {t('onOrder.markArrived')}
             </button>
-            <button type="button" className="btn btn-secondary btn-small" onClick={() => setPanel('month')}>
+            <button type="button" className="btn btn-secondary btn-small on-order-change-btn" onClick={() => setPanel('month')}>
               {t('onOrder.changeMonth')}
             </button>
-            <button type="button" className="btn btn-secondary btn-small" onClick={() => { setNewQty(count); setPanel('qty'); }}>
+            <button type="button" className="btn btn-secondary btn-small on-order-change-btn" onClick={() => { setNewQty(count); setPanel('qty'); }}>
               {t('onOrder.changeQty', 'Change quantity')}
             </button>
           </div>

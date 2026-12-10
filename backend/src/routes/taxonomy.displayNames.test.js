@@ -37,6 +37,8 @@ const get = (qs) => fetch(`${baseUrl}/api/taxonomy/display-names${qs}`)
 
 const RHONE = '64b000000000000000000aa1';
 const GERMANY = '64b000000000000000000bb2';
+const SPAIN = '64b000000000000000000cc3';
+const ENGLAND = '64b000000000000000000dd4';
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -91,7 +93,10 @@ describe('display-names', () => {
     // The dotted filter is what keeps the payload small — without it every
     // region in the registry would be read to find the handful translated.
     expect(mockRegionFind).toHaveBeenCalledWith({ 'translations.sv': { $exists: true, $ne: '' } });
-    expect(mockCountryFind).toHaveBeenCalledWith({ 'translations.sv': { $exists: true, $ne: '' } });
+    // Countries with an ISO code are read as well, for the names from ICU.
+    expect(mockCountryFind).toHaveBeenCalledWith({
+      $or: [{ 'translations.sv': { $exists: true, $ne: '' } }, { code: { $exists: true, $ne: '' } }],
+    });
   });
 
   test('a row whose translation equals its canonical name is left out', async () => {
@@ -112,6 +117,44 @@ describe('display-names', () => {
     ]));
     mockCountryFind.mockReturnValue(chain([]));
     expect((await get('?lang=fr')).body.byId).toEqual({});
+  });
+
+  test('a country with an ISO code and no stored name takes the name from ICU', async () => {
+    mockRegionFind.mockReturnValue(chain([]));
+    mockCountryFind.mockReturnValue(chain([
+      { _id: GERMANY, name: 'Germany', code: 'DE' },
+      { _id: SPAIN, name: 'Spain', code: 'ES', translations: { nb: 'Kongeriket Spania' } },
+    ]));
+    const res = await get('?lang=nb');
+    expect(res.body.byName).toEqual({
+      Germany: new Intl.DisplayNames(['nb'], { type: 'region' }).of('DE'),
+      // a stored translation goes first
+      Spain: 'Kongeriket Spania',
+    });
+  });
+
+  test('England keeps its own name: GB is the United Kingdom', async () => {
+    mockRegionFind.mockReturnValue(chain([]));
+    mockCountryFind.mockReturnValue(chain([
+      { _id: ENGLAND, name: 'England', code: 'GB' },
+      { _id: GERMANY, name: 'Unknown' },
+    ]));
+    expect((await get('?lang=nb')).body.byId).toEqual({});
+  });
+
+  test('the cache keeps at most 32 languages: one more starts it over', async () => {
+    // 34 requests: the router's limiter allows 60 per window for the file.
+    await get('?lang=de');
+    const others = Array.from({ length: 31 }, (_, i) => `q${String.fromCharCode(97 + Math.floor(i / 26))}${String.fromCharCode(97 + (i % 26))}`);
+    for (const lang of others) await get(`?lang=${lang}`);
+    let calls = mockRegionFind.mock.calls.length;
+    await get('?lang=de');
+    expect(mockRegionFind).toHaveBeenCalledTimes(calls); // 32 held: still cached
+
+    await get('?lang=qzz'); // the 33rd
+    calls = mockRegionFind.mock.calls.length;
+    expect((await get('?lang=de')).body.byName).toEqual({ 'Rhône Valley': 'Rhônetal', Germany: 'Deutschland' });
+    expect(mockRegionFind).toHaveBeenCalledTimes(calls + 1); // asked again
   });
 
   test('answers are cached and publicly cacheable', async () => {

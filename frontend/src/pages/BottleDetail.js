@@ -20,7 +20,12 @@ import { fetchRates } from '../utils/currency';
 import SITE_URL from '../config/siteUrl';
 import { API_URL } from '../api/apiConstants';
 import ShareButton from '../components/ShareButton';
+import Icon from '../components/Icon';
+import { ArrowRightLeft, ChevronLeft, EllipsisVertical, ImagePlus, ListPlus, LogOut, Plus, RefreshCw, RotateCcw, ScanBarcode, SquarePen, Truck, Undo2, Wine, X } from 'lucide-react';
 import HeroImage from '../components/bottle/HeroImage';
+import WineHeader from '../components/WineHeader';
+import BetaBadge from '../components/BetaBadge';
+import Modal from '../components/Modal';
 import ConsumedDetails from '../components/bottle/ConsumedDetails';
 import EditForm from '../components/bottle/EditForm';
 import ViewDetails from '../components/bottle/ViewDetails';
@@ -32,10 +37,12 @@ import TastingProfileCard from '../components/bottle/TastingProfileCard';
 import WineReviewsCard from '../components/bottle/WineReviewsCard';
 import CollapsibleBlock from '../components/CollapsibleBlock';
 import { useCollapsedBlocks } from '../utils/collapsedBlocks';
+import { useContributionReviewed } from '../utils/contributionReview';
 import DialogBox from '../components/DialogBox';
 import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPrompt';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { formatVintage } from '../utils/vintage';
+import { DOT } from '../utils/dot';
 import './BottleDetail.css';
 import { backLabel as backLabelText } from '../utils/backLabel';
 import { isSafeInternalPath } from '../utils/postLoginRedirect';
@@ -51,12 +58,20 @@ const RecommendWineModal = lazy(() => import('../components/RecommendWineModal')
 const AddMoreBottlesModal = lazy(() => import('../components/AddMoreBottlesModal'));
 const AddToPickListModal = lazy(() => import('../components/AddToPickListModal'));
 const BarcodeScanModal = lazy(() => import('../components/BarcodeScanModal'));
+const ImageUpload = lazy(() => import('../components/ImageUpload'));
 
 function BottleDetail() {
   const { t, i18n } = useTranslation();
   const { id: cellarId, bottleId } = useParams();
   const { apiFetch, user } = useAuth();
-  const pickListsOn = useFeature('pickLists');
+  // Early access: the shared top of the vintage and bottle pages.
+  const wineHeaderOn = useFeature('wineHeader');
+  const [photosOpen, setPhotosOpen] = useState(false);
+  const [photoAddOpen, setPhotoAddOpen] = useState(false);
+  // Whether "Add a photo" says a curator reviews the photo or that it is
+  // public at once, as the edit form's upload and the vintage page's do.
+  const contributionReviewed = useContributionReviewed();
+  const defaultChanged = useRef(false);
   const navigate = useNavigate();
   const location = useLocation();
   const fromHistory = location.state?.fromHistory === true;
@@ -110,10 +125,6 @@ function BottleDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
-  // Where the edit form opens: at its top from the Edit buttons, at the
-  // drink-window years from the window's own link in the details.
-  const [editFocus, setEditFocus] = useState(null);
-  useEffect(() => { if (!editing) setEditFocus(null); }, [editing]);
   const [consumeOpen, setConsumeOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [changeWineOpen, setChangeWineOpen] = useState(false);
@@ -400,14 +411,20 @@ function BottleDetail() {
           that hides the Add Bottle form in the demo). */}
       {canEdit && wine && !user?.isDemo && !onOrderNow && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setAddMoreOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">➕</span> {t('bottleDetail.addMore.action', 'Add more bottles')}
+          <Icon icon={Plus} /> {t('bottleDetail.addMore.action', 'Add more bottles')}
         </button>
       )}
-      {/* Early access (flag pickLists): put this bottle on a pick list, which
-          shows where each bottle sits so they can be fetched in one go. */}
-      {pickListsOn && canEdit && bottle?.status === 'active' && (
+      {/* Put this bottle on a pick list, which shows where each bottle sits
+          so they can be fetched in one go. */}
+      {canEdit && bottle?.status === 'active' && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setPickOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">📍</span> {t('pickLists.addAction', 'Add to pick list')}
+          <Icon icon={ListPlus} /> {t('pickLists.addAction', 'Add to pick list')}
+        </button>
+      )}
+      {/* With the shared top, "Add a photo" is here, with or without one. */}
+      {wineHeaderOn && canEdit && wine && !user?.isDemo && (
+        <button className="bd-overflow-item" role="menuitem" onClick={() => { setPhotoAddOpen(true); setBdMoreOpen(false); }}>
+          <Icon icon={ImagePlus} /> {t('bottleDetail.contributePhotoAction', 'Add a photo')}
         </button>
       )}
       {/* The retail barcode, for a bottle already in the cellar, not only at
@@ -415,24 +432,24 @@ function BottleDetail() {
           barcode lookup; the server refuses too). */}
       {canEdit && !user?.isDemo && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setBarcodeOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">📷</span> {bottle?.barcode ? t('barcodeScan.titleChange', 'Change barcode') : t('barcodeScan.title', 'Add barcode')}
+          <Icon icon={ScanBarcode} /> {bottle?.barcode ? t('barcodeScan.titleChange', 'Change barcode') : t('barcodeScan.title', 'Add barcode')}
         </button>
       )}
       {canMove && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setMoveOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">📦</span> {t('moveBottle.action')}
+          <Icon icon={ArrowRightLeft} /> {t('moveBottle.action')}
         </button>
       )}
       {/* Saved under the wrong wine (the estate's white instead of its red,
           a near-twin from the search): move it, keeping all its own data. */}
       {canEdit && (
         <button className="bd-overflow-item" role="menuitem" onClick={() => { setChangeWineOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">🔁</span> {t('changeWine.action')}
+          <Icon icon={RefreshCw} /> {t('changeWine.action')}
         </button>
       )}
       {canEdit && (
         <button className="bd-overflow-item bd-overflow-item--danger" role="menuitem" onClick={() => { setMistakeOpen(true); setBdMoreOpen(false); }}>
-          <span aria-hidden="true">↩️</span> {onOrderNow ? t('onOrder.cancelOrder') : t('bottleDetail.mistakeLink', 'Added by mistake?')}
+          <Icon icon={Undo2} /> {onOrderNow ? t('onOrder.cancelOrder') : t('bottleDetail.mistakeLink', 'Added by mistake?')}
         </button>
       )}
     </>
@@ -494,6 +511,102 @@ function BottleDetail() {
     }
   };
 
+  // The page's actions beside the back link (desktop; a phone has the bar).
+  const headerActions = !loading && !editing ? (
+    <div className="bd-header-actions">
+      {!canEdit && <ShowInCellarButton state={showInCellar} variant="header" />}
+      {canEdit && (
+        <>
+          <button className="btn btn-secondary btn-small" onClick={() => setEditing(true)}>
+            <Icon icon={SquarePen} size="sm" />
+            <span className="bd-btn-label">{t('bottleDetail.editDetails')}</span>
+          </button>
+          {/* A bottle on order cannot be opened or drunk yet; its one
+              action, "Mark as arrived", lives in the on-order banner. */}
+          {!onOrderNow && (
+            <>
+              {!bottle?.openedAt && (
+                <button className="btn btn-secondary btn-small" onClick={() => setOpenPickerOpen(true)}>
+                  <Icon icon={Wine} size="sm" /><span className="bd-btn-label">{t('openBottle.openBtn', 'Open bottle…')}</span>
+                </button>
+              )}
+              <button className="btn btn-consume btn-small" onClick={() => setConsumeOpen(true)}>
+                <Icon icon={LogOut} size="sm" />
+                <span className="bd-btn-label">{t('bottleDetail.removeBottle')}</span>
+              </button>
+            </>
+          )}
+        </>
+      )}
+      {/* Less-frequent actions (Add more, Move, Added by mistake) live
+          in the overflow — frequent actions stay visible, so the bar
+          fits on phones too */}
+      {(canMove || canEdit) && (
+        <div className="bd-overflow-wrap">
+          <button
+            className="btn btn-secondary btn-small"
+            onClick={() => setBdMoreOpen(o => !o)}
+            aria-label={t('cellarDetail.moreActions')}
+            aria-haspopup="menu"
+            aria-expanded={bdMoreOpen}
+          >
+            <Icon icon={EllipsisVertical} size="sm" />
+          </button>
+          {bdMoreOpen && (
+            <>
+              <div className="bd-overflow-backdrop" onClick={() => setBdMoreOpen(false)} aria-hidden="true" />
+              <div className="bd-overflow-menu" role="menu">
+                {overflowItems}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  // Early access (flag wineHeader): the wine first, as on the vintage page.
+  // The photo follows HeroImage's rule; its gallery opens in a window.
+  const vintageWords = bottle?.vintage && String(bottle.vintage).toLowerCase() !== 'unknown' ? formatVintage(bottle.vintage, t) : '';
+  const headerPhoto = defaultImage || pendingImage || vintageImage?.url || wine?.image || otherVintageImage;
+  const wineHeader = wineHeaderOn ? (
+    <WineHeader
+      backTo={backTo}
+      backState={cellarList && backTo === fromVintage ? { ...RETURNING, cellarList } : RETURNING}
+      backLabel={backLabel}
+      actions={headerActions}
+      badge={<BetaBadge feature="wineHeader" note={t('wineHeader.betaNote', 'The wine first, the same on the vintage page and a bottle\'s page.')} />}
+      loading={loading}
+      title={[displayName || t('common.unknownWine'), vintageWords].filter(Boolean).join(' ')}
+      titleExtra={wine && (
+        <ShareButton
+          title={displayName}
+          text={`Check out ${displayName}${displayProducer ? ` by ${displayProducer}` : ''} on Cellarion`}
+          url={`${SITE_URL}/wines/${wine.slug || wine._id}`}
+          onRecommend={() => setRecommendOpen(true)}
+          variant="icon"
+        />
+      )}
+      userColor={cellarColor}
+      origin={<>
+        {/* A pending-identity wine has no producer yet: say so (see below). */}
+        {displayProducer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
+        {[wine?.region?.name, wine?.country?.name].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
+      </>}
+      kind={t('bottleDetail.kind', 'Bottle')}
+      wine={wine}
+      vintage={bottle?.vintage}
+      line={wine?._id && !isConsumed && !onOrderNow ? <>
+        <span>{slotLabel(rackInfo, t)}</span>
+        <Link to={`/cellars/${cellarId}/vintages/${wine._id}/${encodeURIComponent(bottle?.vintage || 'NV')}`}>
+          {t('bottleDetail.allOfVintage', 'All bottles of this vintage')} ›
+        </Link>
+      </> : null}
+      photoSrc={headerPhoto}
+      onOpenPhoto={() => setPhotosOpen(true)}
+    />
+  ) : null;
+
   return (
     <div className="bottle-detail-page">
       {error && (
@@ -504,8 +617,9 @@ function BottleDetail() {
             className="btn btn-small btn-secondary"
             style={{ marginLeft: '0.75rem' }}
             onClick={() => setError(null)}
+            aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -524,7 +638,7 @@ function BottleDetail() {
             onClick={() => setLotMsg(null)}
             aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -539,73 +653,23 @@ function BottleDetail() {
             className="btn btn-small btn-secondary"
             style={{ marginLeft: '0.75rem' }}
             onClick={() => setAddMoreMsg(null)}
+            aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
       {/* ── Clean header ── */}
-      <div className="bd-page-header">
+      {wineHeader || <div className="bd-page-header">
         <div className="bd-header-top">
           {/* Back to the vintage page keeps the cellar list it was opened from. */}
           <Link to={backTo} state={cellarList && backTo === fromVintage ? { ...RETURNING, cellarList } : RETURNING} className="back-link">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            <Icon icon={ChevronLeft} />
             {backLabelText(backLabel)}
           </Link>
-          {!loading && !editing && (
-            <div className="bd-header-actions">
-              {!canEdit && <ShowInCellarButton state={showInCellar} variant="header" />}
-              {canEdit && (
-                <>
-                  <button className="btn btn-secondary btn-small" onClick={() => setEditing(true)}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                    <span className="bd-btn-label">{t('bottleDetail.editDetails')}</span>
-                  </button>
-                  {/* A bottle on order cannot be opened or drunk yet; its one
-                      action, "Mark as arrived", lives in the on-order banner. */}
-                  {!onOrderNow && (
-                    <>
-                      {!bottle?.openedAt && (
-                        <button className="btn btn-secondary btn-small" onClick={() => setOpenPickerOpen(true)}>
-                          🍷 <span className="bd-btn-label">{t('openBottle.openBtn', 'Open bottle…')}</span>
-                        </button>
-                      )}
-                      <button className="btn btn-consume btn-small" onClick={() => setConsumeOpen(true)}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2h8l4 10H4L8 2z"/><path d="M12 12v6"/><path d="M8 22h8"/></svg>
-                        <span className="bd-btn-label">{t('bottleDetail.removeBottle')}</span>
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
-              {/* Less-frequent actions (Add more, Move, Added by mistake) live
-                  in the overflow — frequent actions stay visible, so the bar
-                  fits on phones too */}
-              {(canMove || canEdit) && (
-                <div className="bd-overflow-wrap">
-                  <button
-                    className="btn btn-secondary btn-small"
-                    onClick={() => setBdMoreOpen(o => !o)}
-                    aria-label={t('cellarDetail.moreActions')}
-                    aria-haspopup="menu"
-                    aria-expanded={bdMoreOpen}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
-                  </button>
-                  {bdMoreOpen && (
-                    <>
-                      <div className="bd-overflow-backdrop" onClick={() => setBdMoreOpen(false)} aria-hidden="true" />
-                      <div className="bd-overflow-menu" role="menu">
-                        {overflowItems}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+          {headerActions}
         </div>
-      </div>
+      </div>}
 
       <ShowInCellarNotice state={showInCellar} />
       {loading ? (
@@ -629,7 +693,7 @@ function BottleDetail() {
       {onOrderNow && (
         <div className={`bd-on-order card${arrivalLate ? ' is-late' : ''}`} role="status">
           <div className="bd-on-order-text">
-            <strong>🚚 {t('onOrder.badge')}</strong>
+            <strong><Icon icon={Truck} size="sm" /> {t('onOrder.badge')}</strong>
             <span className="bd-on-order-when">
               {arrivalMonth
                 ? (arrivalLate ? t('onOrder.expectedLate', { month: arrivalMonth }) : t('onOrder.expected', { month: arrivalMonth }))
@@ -645,8 +709,8 @@ function BottleDetail() {
         </div>
       )}
 
-      {/* ── Wine hero card ── */}
-      <div className="bd-wine-header card">
+      {/* ── Wine hero card (WineHeader above takes its place) ── */}
+      {!wineHeader && <div className="bd-wine-header card">
         <div className="bd-wine-identity">
           <HeroImage
             bottle={bottle}
@@ -708,7 +772,7 @@ function BottleDetail() {
             )}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* ── Curator owner-inquiry (content card — renders only when this
           wine has an open inquiry addressed to the viewer). Demo visitors are
@@ -727,9 +791,7 @@ function BottleDetail() {
       {canRestore && (
         <div className="bd-restore-row">
           <button type="button" className="bd-restore-btn" onClick={handleRestore} disabled={restoreBusy}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/>
-            </svg>
+            <Icon icon={RotateCcw} />
             {restoreBusy ? t('bottleDetail.restoring', 'Moving back…') : t('bottleDetail.restore', 'Move back to cellar')}
           </button>
           <span className="bd-restore-hint">{t('bottleDetail.restoreHint', 'Removed by mistake? Put it back as active (within 2 days).')}</span>
@@ -739,7 +801,7 @@ function BottleDetail() {
       {canAddAgain && (
         <div className="bd-restore-row">
           <button type="button" className="bd-restore-btn" onClick={() => setAddMoreOpen(true)}>
-            <span aria-hidden="true">➕</span>
+            <Icon icon={Plus} />
             {t('bottleDetail.addAgain', 'Add again')}
           </button>
           <span className="bd-restore-hint">{t('bottleDetail.addAgainHint', 'Bought it again? Add new bottles of this wine and vintage to the cellar.')}</span>
@@ -751,7 +813,6 @@ function BottleDetail() {
         <EditForm
           bottle={bottle}
           lotSiblingIds={lotSiblingIds}
-          focus={editFocus}
           onSaved={handleBottleUpdated}
           onCancel={() => setEditing(false)}
           onImageUploaded={(url) => setPendingImage(url)}
@@ -769,7 +830,7 @@ function BottleDetail() {
           userCurrency={user?.preferences?.currency || 'USD'}
           canEdit={canEdit}
           hasImage={!!(defaultImage || pendingImage || bottle.wineDefinition?.image)}
-          onEdit={(opts) => { setEditFocus(opts?.focus === 'drinkWindow' ? 'drinkWindow' : null); setEditing(true); }}
+          onEdit={() => setEditing(true)}
           suggestFixSignal={suggestFixSignal}
           recordFold={blockProps('vintage.record', t('wineRecord.title', 'Wine record'))}
           onRemove={() => setConsumeOpen(true)}
@@ -827,7 +888,7 @@ function BottleDetail() {
         <div className="bd-mobile-actions">
           {!canEdit && <ShowInCellarButton state={showInCellar} variant="mobile" />}
           {canEdit && <button className="bd-mobile-action-btn bd-mobile-action-edit" onClick={() => setEditing(true)}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            <Icon icon={SquarePen} size="lg" />
             {t('bottleDetail.editDetailsShort')}
           </button>}
           {/* Same visibility rule as the desktop header button — the mobile
@@ -838,12 +899,12 @@ function BottleDetail() {
             <>
               {!bottle?.openedAt && (
                 <button className="bd-mobile-action-btn bd-mobile-action-open" onClick={() => setOpenPickerOpen(true)}>
-                  <span aria-hidden="true">🍷</span>
+                  <Icon icon={Wine} size="lg" />
                   {t('openBottle.openBtnShort', 'Open')}
                 </button>
               )}
               <button className="bd-mobile-action-btn bd-mobile-action-consume" onClick={() => setConsumeOpen(true)}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2h8l4 10H4L8 2z"/><path d="M12 12v6"/><path d="M8 22h8"/></svg>
+                <Icon icon={LogOut} size="lg" />
                 {t('bottleDetail.removeBottleShort')}
               </button>
             </>
@@ -854,7 +915,7 @@ function BottleDetail() {
           {(canMove || canEdit) && (
             <div className="bd-overflow-wrap bd-overflow-wrap--mobile">
               <button className="bd-mobile-action-btn bd-mobile-action-more" onClick={() => setBdMoreOpen(o => !o)} aria-label={t('cellarDetail.moreActions')} aria-haspopup="menu" aria-expanded={bdMoreOpen}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+                <Icon icon={EllipsisVertical} size="lg" />
               </button>
               {bdMoreOpen && (
                 <>
@@ -907,6 +968,49 @@ function BottleDetail() {
       {!editing && <BottleJourney bottle={bottle} />}
 
       <Suspense fallback={null}>
+        {/* The shared top's photo: the gallery with "Set as default", the
+            credit and "Pending review", as HeroImage shows them. A new
+            default is read again when the window closes. */}
+        {photosOpen && bottle && (
+          <Modal title={t('wineHeader.photos', 'Photos')} onClose={() => { setPhotosOpen(false); if (defaultChanged.current) { defaultChanged.current = false; fetchBottle(); } }} showClose trapFocus>
+            <HeroImage
+              bottle={bottle}
+              wine={wine}
+              defaultImage={defaultImage}
+              pendingImage={pendingImage}
+              vintageImage={vintageImage?.url || null}
+              vintageImageCredit={vintageImage?.credit || null}
+              otherVintageImage={otherVintageImage}
+              isPending={isPending}
+              displayName={displayName}
+              canEdit={canEdit}
+              onSetDefault={async (imageId) => {
+                const res = await setBottleDefaultImage(apiFetch, bottle._id, imageId);
+                if (!res.ok) {
+                  const data = await res.json().catch(() => ({}));
+                  throw new Error(data.error || 'Failed to set default image');
+                }
+                defaultChanged.current = true;
+              }}
+            />
+          </Modal>
+        )}
+        {photoAddOpen && bottle && wine && (
+          <Modal title={t('bottleDetail.contributePhotoAction', 'Add a photo')} onClose={() => setPhotoAddOpen(false)} showClose trapFocus>
+            <ImageUpload
+              bottleId={bottle._id}
+              wineDefinitionId={wine._id}
+              onUploadComplete={(img) => { if (img?.originalUrl) setPendingImage(img.originalUrl.startsWith('http') ? img.originalUrl : `${API_URL}${img.originalUrl}`); }}
+              onProcessingComplete={(url) => setPendingImage(url)}
+            />
+            <p className="image-public-notice">{contributionReviewed
+              ? t('bottleDetail.imageNotice', 'Images are reviewed by an admin before being added to the shared wine registry, where they will be visible to all Cellarion users.')
+              : t('bottleDetail.imageNoticeUnreviewed', 'Photos are added to the wine registry as soon as you upload them, where everyone on this server can see them.')}</p>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-primary" onClick={() => setPhotoAddOpen(false)}>{t('common.done', 'Done')}</button>
+            </div>
+          </Modal>
+        )}
         {consumeOpen && (
           <ConsumeModal
             wineName={displayName}

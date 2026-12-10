@@ -33,27 +33,6 @@ const STATES = Object.freeze(['off', 'beta', 'everyone']);
 // frontend (earlyAccess.features.<key>.name). `since` is the day the flag
 // entered the code — the "in beta since" date until a super admin moves it.
 const FEATURES = Object.freeze([
-  // Pick lists: named lists of bottles to fetch, each shown with its cellar,
-  // rack and slot (/api/pick-lists, model PickList). The lists and the API
-  // work for everyone; the flag only decides who sees the screens (the "Pick
-  // list" action in Select mode, the bottle page's menu item, the nav entry
-  // and the pages).
-  Object.freeze({
-    key: 'pickLists',
-    title: 'Pick lists',
-    defaultState: 'beta',
-    since: '2026-10-13',
-  }),
-  // The drink window drawn as one timeline — the phases as a bar with a
-  // marker on this year — in place of the status badge above the phase
-  // table, on the bottle page and the vintage page. The window data is the
-  // same for everyone; the flag only decides how it is drawn.
-  Object.freeze({
-    key: 'maturityTimeline',
-    title: 'Drink window as a timeline',
-    defaultState: 'beta',
-    since: '2026-10-30',
-  }),
   // The wall rack type in the new-rack form: one rack built from boxes
   // (models/Rack type 'wall', utils/wallGeometry). The type, its storage and
   // its drawing are there for everyone; the flag only decides who is offered
@@ -76,6 +55,28 @@ const FEATURES = Object.freeze([
     title: 'Cellar lights',
     defaultState: 'off',
     since: '2026-11-30',
+  }),
+  // One shared top for the vintage page and the bottle page
+  // (components/WineHeader): the name and vintage, the origin, the two pills
+  // and a small photo that opens the gallery. The pages load and save the
+  // same with it on or off; the flag only decides which top is drawn.
+  Object.freeze({
+    key: 'wineHeader',
+    title: 'One top for the vintage and bottle pages',
+    defaultState: 'beta',
+    since: '2026-12-07',
+  }),
+  // Your year in wine: a member's calendar year from their own bottles, as a
+  // short run-through of cards and two share images (pages/YearInWine,
+  // services/yearInWine, GET /api/stats/year-in-wine). The summary and its
+  // API answer for everyone; the flag only decides who sees the page and the
+  // Statistics banner that leads to it. Off until a super admin moves it to
+  // beta, which is when the early-access members are told.
+  Object.freeze({
+    key: 'yearInWine',
+    title: 'Your year in wine',
+    defaultState: 'off',
+    since: '2026-12-08',
   }),
 ]);
 

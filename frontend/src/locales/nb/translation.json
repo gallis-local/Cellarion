@@ -114,7 +114,7 @@
     "or": "eller",
     "loadFailed": "Kunne ikke laste inn ({{status}})",
     "actionFailed": "Noe gikk galt ({{status}})",
-    "nonVintage": "Uten årgang",
+    "nonVintage": "NV",
     "unknownVintage": "Ukjent årgang"
   },
   "errors": {
@@ -172,7 +172,8 @@
       "lights_suggest_needs_rows": "Merk første og siste LED i rad 1 og 2 først.",
       "lights_probe_led_invalid": "Velg en LED fra 0 til {{max}}.",
       "lights_probe_place_not_mapped": "Plass {{place}} er ikke i en rad der LED-ene er merket ennå.",
-      "lights_scene_invalid": "Lysene kan ikke vise det. Last inn siden på nytt og prøv igjen."
+      "lights_scene_invalid": "Lysene kan ikke vise det. Last inn siden på nytt og prøv igjen.",
+      "password_signup_disabled": "Registrering med passord er slått av på denne serveren."
     }
   },
   "auth": {
@@ -518,7 +519,7 @@
       "errorWrongPassword": "Passordet er feil.",
       "errorRateLimited": "For mange forsøk. Vent noen minutter og prøv igjen.",
       "scope_write": "skrive",
-      "scopeDesc_write": "Skrive: flytte flasker mellom kjellerne dine og mellom plasser i reolene via API-et. Dette er den bredeste tilgangen. Det samme tokenet lar også en tilkoblet KI legge til, redigere og slette flasker, reoler og kjellere, endre profilen din og eksportere kontodataene dine via MCP. Gi tilgangen bare til noe du stoler på.",
+      "scopeDesc_write": "Skrive: legge til flasker og flytte flasker mellom kjellerne dine og mellom plasser i reolene via API-et. En ny flaske kan legge til nye viner i det felles vinregisteret. Dette er den bredeste tilgangen. Det samme tokenet lar også en tilkoblet KI legge til, redigere og slette flasker, reoler og kjellere, endre profilen din og eksportere kontodataene dine via MCP. Gi tilgangen bare til noe du stoler på.",
       "developersLink": "Lager du en integrasjon? Les API-veiledningen for utviklere",
       "scopesHelpLink": "Hva hver tillatelse gir tilgang til, og bruksvilkårene (API-veiledningen åpnes i en ny fane)",
       "deprecatedUse_one": "Kaller fortsatt et endepunkt som API-tokener ikke kan bruke fra {{date}}:",
@@ -1118,7 +1119,9 @@
     "sweetnessNotStated": "Ikke oppgitt",
     "sweetnessNotStatedChip": "Sødme ikke oppgitt",
     "listView": "Listevisning",
-    "cardView": "Kortvisning"
+    "cardView": "Kortvisning",
+    "sortProducerAZ": "Produsent A–Å",
+    "sortProducerZA": "Produsent Å–A"
   },
   "bottles": {
     "title": "Alle flasker",
@@ -1298,8 +1301,8 @@
     "changeWine": "Bytt vin",
     "selectBtn": "Velg",
     "bottleDetails": "Detaljer om flasken",
-    "vintagePlaceholder": "f.eks. 2015, NV eller Unknown",
-    "vintagePattern": "Skriv et årstall med fire sifre (fra 1900), NV for vin uten årgang, eller Unknown hvis du ikke vet året",
+    "vintagePlaceholder": "f.eks. 2015, NV eller Ukjent årgang",
+    "vintagePattern": "Skriv et årstall med fire sifre (fra 1900), «NV» for vin uten årgang, eller «Ukjent årgang» hvis du ikke vet året",
     "numberOfBottles": "Antall flasker *",
     "priceLabel": "Pris",
     "bottleSize": "Flaskestørrelse",
@@ -1488,15 +1491,12 @@
     "reservedUntilInvalid": "Året i «Reservert til» må være et helt årstall mellom {{min}} og {{max}}",
     "consumeReservedWarning": "Denne flasken er {{reservation}}. Tar du den ut, avsluttes planen. Fortsett bare hvis du er sikker.",
     "personalWindow": "Eget drikkevindu",
-    "yourWindow": "eget vindu",
     "yourWindowTooltip": "Statusen kommer fra drikkevinduet du selv har satt for denne flasken, ikke fra sommelierprofilen.",
     "personalNotReady": "Ikke klar: fra {{year}}",
     "personalEarly": "Tidlig: på topp fra {{year}}",
     "personalLate": "Sen: har passert toppen",
     "personalDrinkNow": "Drikk nå",
     "personalPast": "På hell: drikkevinduet ditt er passert",
-    "windowFromYear": "fra {{year}}",
-    "windowUntilYear": "til {{year}}",
     "rackLocation": "Plass i reolen",
     "purchase": "Kjøp",
     "editDetails": "Rediger detaljer",
@@ -1516,8 +1516,8 @@
     "mistakeRemoving": "Fjerner …",
     "mistakeError": "Kunne ikke flytte flasken til «Nylig slettet». Prøv igjen.",
     "editBottleTitle": "Rediger detaljer om flasken",
-    "vintagePlaceholder": "f.eks. 2018, NV eller Unknown",
-    "vintagePattern": "Skriv et årstall med fire sifre (fra 1900), NV for vin uten årgang, eller Unknown hvis du ikke vet året",
+    "vintagePlaceholder": "f.eks. 2018, NV eller Ukjent årgang",
+    "vintagePattern": "Skriv et årstall med fire sifre (fra 1900), «NV» for vin uten årgang, eller «Ukjent årgang» hvis du ikke vet året",
     "saveChanges": "Lagre endringene",
     "removeBottleTitle": "Ta ut av kjelleren",
     "drinkReason": "Drukket",
@@ -1632,17 +1632,14 @@
     "provenanceAiTitle": "Skrevet av KI ut fra navn og produsent. Et utgangspunkt, ikke en fasit",
     "provenanceCuratorTitle": "En sommelier har bekreftet denne profilen",
     "profilePendingTitle": "Denne vinen er ikke bedømt ennå. Profilene lages og gjennomgås etter hvert",
-    "maturityTimelineBeta": "Drikkevinduet som tidslinje er i tidlig tilgang.",
     "maturityShowDetails": "Vis detaljer",
     "maturityHideDetails": "Skjul detaljer",
     "personalPhaseDrink": "Drikkeklar",
     "windowAdjust": "Juster",
     "windowAdjustLabel": "Juster drikkevinduet ditt",
     "windowSetOwn": "Sett eget vindu",
-    "windowSetOwnDrink": "Sett eget drikkevindu",
     "windowChange": "Endre",
     "windowChangeLabel": "Endre drikkevinduet ditt",
-    "windowAdjustBeta": "Glidebryteren for eget drikkevindu er i tidlig tilgang.",
     "windowAdjustHint": "Dra i et håndtak, eller bruk piltastene for å flytte ett år om gangen.",
     "windowHandleDrinkFrom": "Drikk fra",
     "windowHandlePeakFrom": "På topp fra",
@@ -1975,7 +1972,10 @@
     "deleteConfirmBottles_one": "Denne reolen har én flaske på en plass. Flasken blir i kjelleren, men mister plassen sin.",
     "deleteConfirmBottles_other": "Denne reolen har {{count}} flasker på plasser. Flaskene blir i kjelleren, men mister plassene sine.",
     "casePlaceBtn_one": "Plasser {{count}} flaske",
-    "casePlaceBtn_other": "Plasser {{count}} flasker"
+    "casePlaceBtn_other": "Plasser {{count}} flasker",
+    "disabledSlotLabel": "Plass {{position}}: ubrukbar",
+    "rackLabel": "Reol: {{name}}",
+    "rackMapLabel": "Reolkart: {{name}}"
   },
   "serving": {
     "label": "Servering",
@@ -2043,6 +2043,23 @@
         "dry": "Tørr",
         "offdry": "Halvtørr",
         "sweet": "Søt"
+      },
+      "structure": {
+        "body": {
+          "light": "Lett",
+          "medium": "Middels fylde",
+          "full": "Fyldig"
+        },
+        "tannin": {
+          "low": "Lavt garvestoff",
+          "medium": "Middels garvestoff",
+          "high": "Høyt garvestoff"
+        },
+        "acidity": {
+          "low": "Lav syre",
+          "medium": "Middels syre",
+          "high": "Høy syre"
+        }
       }
     },
     "maturity": {
@@ -2557,7 +2574,10 @@
     "failedUpdate": "Kunne ikke lagre endringen",
     "shopUrl": "Butikklenke",
     "shopUrlPlaceholder": "https://shop.example/wine",
-    "shopLinkAt": "Butikk: {{host}} ↗"
+    "shopLinkAt": "Butikk: {{host}} ↗",
+    "typeFilter": "Vintype",
+    "typeAll": "Alle typer",
+    "noMatches": "Ingen viner passer med søket eller typen du valgte"
   },
   "addToWishlist": {
     "title": "Legg til på ønskelisten",
@@ -2614,7 +2634,7 @@
     "identifying": "Finner vinen …",
     "change": "Bytt",
     "vintage": "Årgang",
-    "vintagePlaceholder": "f.eks. 2020 eller Uten årgang",
+    "vintagePlaceholder": "f.eks. 2020 eller NV",
     "priority": "Prioritet",
     "priorityLow": "Lav",
     "priorityMedium": "Middels",
@@ -3616,7 +3636,8 @@
     "typicalGrapes": "Typiske druer",
     "regions": "Regioner",
     "prev": "← Forrige",
-    "next": "Neste →"
+    "next": "Neste →",
+    "seoTitle": "{{name}}: viner | Cellarion"
   },
   "statsCard": {
     "title": "Mitt kjellerkort",
@@ -3825,7 +3846,7 @@
     "age6to10": "6–10 år",
     "age11to20": "11–20 år",
     "age20plus": "> 20 år",
-    "ageNV": "Uten årgang / ukjent",
+    "ageNV": "NV / ukjent",
     "ratingExcellent": "Utmerket",
     "ratingGood": "God",
     "ratingAverage": "Middels",
@@ -4697,16 +4718,6 @@
     "feedbackSent": "Tilbakemeldingen din er sendt til Cellarion-teamet. Du får svar på samme måte som fra brukerstøtte: i appen under «Brukerstøtte», og på e-post hvis du ikke har slått det av.",
     "openSupport": "Åpne brukerstøtte",
     "features": {
-      "pickLists": {
-        "name": "Plukklister",
-        "description": "Lag en liste over flaskene du skal hente, til en middag, en vinsmaking eller det du vil drikke neste gang. Den viser kjeller, reol og plass for hver flaske, i den rekkefølgen du går forbi dem. Kryss av flaskene mens du plukker dem, skriv ut listen og merk alle de plukkede som drukket på én gang.",
-        "where": "Trykk på «Velg» i kjelleren, velg flasker og trykk på «Plukkliste», eller bruk ⋮ → «Legg til på plukkliste» på siden til en flaske. Listene dine finner du under «Plukklister» i menyen."
-      },
-      "maturityTimeline": {
-        "name": "Drikkevinduet som tidslinje",
-        "description": "Se drikkevinduet til en vin som én stripe (tidlig, på topp og sen) med en markør for i år, så du ser med en gang hvor langt vinen har kommet. De nøyaktige årene står fortsatt under.",
-        "where": "På flaskesiden og årgangssiden, under «Lagring og modenhet»."
-      },
       "wallRack": {
         "name": "En vegg bygd av moduler",
         "description": "Tegn en hel vegg med hyller som én reol. Veggen er delt i ruter, og hver modul i den holder det samme som din: en X med fire trekanter, en diagonal, et rutenett med én flaske per plass, hyller, en åpen modul eller et lukket skap. En modul kan være flere ruter bred eller høy.",
@@ -4715,7 +4726,7 @@
       "cellarLights": {
         "name": "Kjellerlys",
         "description": "LED-lister bak flaskene, styrt av en liten kontroller på wifien din. Sett opp hvilke LED-er som sitter bak hvilken plass i en reol. Så kan lysene vise hvor en flaske står, eller fargelegge reolene slik siden «Reoler» gjør.",
-        "where": "Under Innstillinger → «KI og tilkoblinger» → «Lyskontrollere». Deretter på siden «Reoler» i en kjeller, i verktøyene for en reol (⋮): «Sett opp lys». Flaskesiden har «Vis i kjelleren» i ⋮-menyen, og siden «Reoler» har bryteren «Vis på lysene»."
+        "where": "Under Innstillinger → «KI og tilkoblinger» → «Lyskontrollere». Deretter på siden «Reoler» i en kjeller, i verktøyene for en reol (⋮): «Sett opp lys». Flaskesiden har «Vis i kjelleren» i ⋮-menyen, og siden «Reoler» og flaskelisten i en kjeller har bryteren «Vis på lysene»."
       }
     }
   },
@@ -4797,7 +4808,6 @@
     "whichBottles": "Hvilke flasker?",
     "chooseTitle": "Velg flaskene du vil legge til",
     "title": "Plukklister",
-    "betaNote": "Plukklister er i tidlig tilgang.",
     "intro": "En plukkliste er flaskene du skal hente, til en middag, en vinsmaking eller det du vil drikke neste gang. Den viser kjeller, reol og plass for hver flaske, i den rekkefølgen du går forbi dem. Vil du legge til flasker, trykker du på «Velg» i kjelleren, velger flaskene og trykker på «Plukkliste». Du kan også bruke ⋮ på siden til en flaske.",
     "none": "Ingen plukklister ennå.",
     "countLine_one": "{{count}} flaske · {{picked}} plukket",
@@ -4920,7 +4930,27 @@
       "languageSummary": "Språk: {{language}}",
       "translationOf": "Oversettelse av",
       "translationOfNone": "Ingen: dette er originalen",
-      "translationHint": "En oversettelse vises ikke i bloggoversikten. Originalen lenker til den, og søkemotorer viser den til dem som søker på det språket. Den vises aldri som et nytt innlegg i appen."
+      "translationHint": "En oversettelse vises ikke i bloggoversikten. Originalen lenker til den, og søkemotorer viser den til dem som søker på det språket. Den vises aldri som et nytt innlegg i appen.",
+      "toolbar": {
+        "bold": "Fet",
+        "italic": "Kursiv",
+        "underline": "Understreket",
+        "heading2": "Overskrift 2",
+        "heading3": "Overskrift 3",
+        "bulletList": "Punktliste",
+        "orderedList": "Nummerert liste",
+        "quote": "Sitat",
+        "addLink": "Legg til lenke",
+        "removeLink": "Fjern lenke",
+        "addImage": "Legg til bilde",
+        "addVideo": "Legg til YouTube-video",
+        "alignLeft": "Venstrejuster",
+        "alignCenter": "Midtstill",
+        "horizontalRule": "Vannrett linje",
+        "undo": "Angre",
+        "redo": "Gjør om"
+      },
+      "coverPreviewAlt": "Forhåndsvisning av forsidebildet"
     },
     "alsoIn": "Finnes også på:",
     "translatedFrom": "Oversatt fra {{language}} med KI.",
@@ -5064,8 +5094,6 @@
       "pickLists": {
         "title": "Plukklister",
         "summary": "Flaskene du skal hente, med kjeller, reol og plass for hver av dem.",
-        "earlyTitle": "Plukklister (tidlig tilgang)",
-        "earlyNote": "Plukklister er i tidlig tilgang. Vil du prøve dem, slår du på Innstillinger → «Tidlig tilgang» → «Vis meg nye funksjoner før alle andre».",
         "d1": "Legg til flasker: trykk på «Velg» i kjelleren, kryss av flaskene og velg «Plukkliste». Du kan også trykke på ⋮ → «Legg til på plukkliste» på siden til en flaske eller på vin- og årgangssiden.",
         "d2": "Velg en liste, eller «Ny plukkliste …» for å lage en ny og gi den et navn, for eksempel Lørdagsmiddag.",
         "d3": "Listene dine finner du under «Plukklister» i menyen. Hver liste viser hvor alle flaskene står, i den rekkefølgen du går forbi dem.",
@@ -5540,7 +5568,7 @@
       "vintageMissing": "ingen årgang i filen",
       "vintageInputAria": "Årgang for denne raden",
       "vintageInvalid": "Gi hver merkede rad et årstall med fire sifre, eller la feltet stå tomt for vin uten årgang.",
-      "nv": "Uten årgang"
+      "nv": "NV"
     },
     "validate": {
       "matching": "Finner treff … {{done}} / {{total}}",
@@ -5733,7 +5761,7 @@
     "superseded": "Noen andre tente lys i kjelleren i samme øyeblikk. Prøv igjen.",
     "turnOff": "Slå av",
     "showOnLights": "Vis på lysene",
-    "showOnLightsHint": "Reolene med lys viser disse fargene, eller det søket fant, i fem minutter.",
+    "showOnLightsHint": "Når dette er slått på, følger lysene i kjelleren skjermen: flaskene du søker etter, trykker på eller krysser av, lyser i noen minutter. På siden «Reoler» vises også fargene og sonene til reolene.",
     "firstFound": "Bare de første {{max}} flaskene i søket lyser.",
     "notShown": "Ikke vist: {{list}}",
     "why": {
@@ -5755,7 +5783,8 @@
       "not_in_cellar": "ikke i kjelleren lenger",
       "frame_full": "for mange til å lyse samtidig",
       "other": "kunne ikke vises"
-    }
+    },
+    "zoneHint": "Vis denne sonen på lysene"
   },
   "rackLights": {
     "menuItem": "Sett opp lys …",
@@ -5821,7 +5850,8 @@
     "removeConfirm": "Vil du fjerne lysene? Skal du sette dem opp igjen, må du gå gjennom reolen på nytt.",
     "removeYes": "Fjern",
     "removing": "Fjerner …",
-    "removed": "Lysoppsettet for denne reolen er fjernet."
+    "removed": "Lysoppsettet for denne reolen er fjernet.",
+    "controllerAway": "Lyskontrolleren for dette lysoppsettet er ikke lenger plassert i denne kjelleren, så lysoppsettet tenner ingenting. Lagre et nytt, eller fjern det."
   },
   "places": {
     "inRack": "{{rack}} · {{place}}",
@@ -5875,5 +5905,9 @@
     "star": "Fem stjerner",
     "davis": "Davis 20 poeng",
     "parker": "Parker 100 poeng"
+  },
+  "grapeColor": {
+    "red": "Rød",
+    "white": "Hvit"
   }
 }

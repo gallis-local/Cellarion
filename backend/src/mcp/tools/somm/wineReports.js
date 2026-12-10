@@ -6,7 +6,7 @@ const { z } = require('zod');
 const mongoose = require('mongoose');
 const WineReport = require('../../../models/WineReport');
 const { registerTool } = require('../../registry');
-const { ok, fail, objectId, pageParams, SOMM_ROLES, requireSomm } = require('../../toolUtil');
+const { ok, writtenByOthers, fail, objectId, pageParams, SOMM_ROLES, requireSomm } = require('../../toolUtil');
 const { logAction } = require('../../actionLedger');
 const { closeWineReport, MAX_RESPONSE } = require('../../../services/wineReportOps');
 const { wineLite } = require('./shared');
@@ -100,7 +100,10 @@ registerTool({
     return ok(
       `${pendingCount} report(s) awaiting review (showing ${data.length} of ${total} ${status})`,
       data,
-      { page: { limit, offset, total } }
+      {
+        page: { limit, offset, total },
+        ...writtenByOthers('wine', 'details', 'suggested_correction.current', 'suggested_correction.proposed', 'duplicate_of', 'response_sent'),
+      }
     );
   },
 });

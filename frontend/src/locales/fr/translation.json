@@ -167,7 +167,32 @@
       "password_confirmation_required": "Saisissez le mot de passe de votre compte pour confirmer.",
       "password_incorrect": "Ce mot de passe n'est pas correct. Vérifiez-le et réessayez.",
       "rack_not_found": "Ce casier n'existe plus.",
-      "password_signup_disabled": "L'inscription par mot de passe est désactivée sur ce serveur."
+      "password_signup_disabled": "L'inscription par mot de passe est désactivée sur ce serveur.",
+      "import_already_started": "Cette importation a déjà été envoyée et est peut-être encore en cours. Ouvrez la cave dans quelques minutes pour voir quelles bouteilles ont déjà été ajoutées avant d'importer à nouveau le fichier.",
+      "import_already_done": "Cette importation a déjà été ajoutée à la cave. Ouvrez la cave pour voir les bouteilles.",
+      "lights_controller_name_invalid": "Donnez au contrôleur d'éclairage un nom de {{max}} caractères au plus.",
+      "lights_controller_limit": "Un compte peut avoir {{max}} contrôleurs d'éclairage. Retirez-en un pour en ajouter un autre.",
+      "lights_cellar_not_found": "Cette cave est introuvable, ou elle n'est partagée avec vous qu'en lecture.",
+      "lights_controller_not_found": "Ce contrôleur d'éclairage n'existe plus.",
+      "lights_controller_not_connected": "Le contrôleur d'éclairage n'est pas connecté pour le moment. Vérifiez qu'il est allumé et connecté à votre Wi-Fi, puis réessayez.",
+      "lights_device_token_required": "Seul un contrôleur d'éclairage peut utiliser ceci, avec son propre jeton.",
+      "lights_status_invalid": "Le contrôleur d'éclairage a envoyé un rapport d'état que Cellarion ne peut pas lire.",
+      "lights_streams_full": "Le serveur est occupé. Réessayez dans une minute.",
+      "lights_rack_not_supported": "L'éclairage ne peut pas encore être configuré pour ce type de casier. Il fonctionne avec les casiers en grille et avec les étagères qui accueillent une bouteille par emplacement.",
+      "lights_map_edit_denied": "Seul un propriétaire ou un éditeur de cette cave peut configurer son éclairage.",
+      "lights_controller_not_here": "Ce contrôleur d'éclairage n'est pas placé dans la cave de ce casier. Placez-le dans Paramètres → Contrôleurs d'éclairage.",
+      "lights_map_not_yours": "Un autre membre a configuré l'éclairage de ce casier avec son propre contrôleur d'éclairage. Lui seul peut le modifier.",
+      "lights_map_not_found": "Aucun éclairage n'est configuré pour ce casier.",
+      "lights_map_invalid": "Le plan d'éclairage est incomplet, ou il ne correspond pas au casier. Vérifiez les rangées et réessayez.",
+      "lights_map_past_strip": "La rangée {{row}} dépasse la fin du ruban, qui compte {{count}} LED. Vérifiez sa première et sa dernière LED.",
+      "lights_map_row_too_short": "La rangée {{row}} a besoin d'au moins une LED par emplacement entre sa première et sa dernière LED.",
+      "lights_map_leds_too_wide": "Les emplacements de la rangée {{row}} sont trop rapprochés pour {{count}} LED chacun. Choisissez moins de LED par bouteille.",
+      "lights_map_rows_overlap": "Les rangées {{row}} et {{otherRow}} utilisent les mêmes LED. Vérifiez leurs premières et dernières LED.",
+      "lights_map_overlaps_rack": "La rangée {{row}} utilise des LED que l'éclairage de {{rack}} utilise déjà sur le même ruban. Vérifiez sa première et sa dernière LED.",
+      "lights_suggest_needs_rows": "Marquez d'abord la première et la dernière LED des rangées 1 et 2.",
+      "lights_probe_led_invalid": "Choisissez une LED de 0 à {{max}}.",
+      "lights_probe_place_not_mapped": "L'emplacement {{place}} n'est pas dans une rangée dont les LED sont déjà marquées.",
+      "lights_scene_invalid": "L'éclairage ne peut pas afficher cela. Rechargez la page et réessayez."
     }
   },
   "auth": {
@@ -523,7 +548,8 @@
       "deprecatedUse_one": "Appelle encore une route que les jetons d'API ne pourront plus utiliser à partir du {{date}} :",
       "deprecatedUse_other": "Appelle encore des routes que les jetons d'API ne pourront plus utiliser à partir du {{date}} :",
       "deprecatedUse_many": "Appelle encore des routes que les jetons d'API ne pourront plus utiliser à partir du {{date}} :",
-      "deprecatedUseLink": "Ce qu'il faut utiliser à la place"
+      "deprecatedUseLink": "Ce qu'il faut utiliser à la place",
+      "scope_lights": "contrôleur d'éclairage"
     },
     "bridge": {
       "title": "Connecter un Cellarion auto-hébergé",
@@ -809,6 +835,49 @@
       "revokeTitle": "Révoquer la clé d'application",
       "revokeConfirm": "Révoquer « {{name}} » ? L'application qui l'utilise perd immédiatement l'accès au registre ; les vins qu'elle a déjà enregistrés lui restent.",
       "errorLoad": "Échec du chargement des clés d'application."
+    },
+    "lightControllers": {
+      "title": "Contrôleurs d'éclairage",
+      "hint": "Un contrôleur d'éclairage est un petit appareil sur votre Wi-Fi qui pilote un ruban LED derrière vos bouteilles. L'ajouter ici lui donne son propre jeton d'accès, affiché une seule fois. Ce jeton ne peut rien lire ni modifier dans vos caves.",
+      "empty": "Aucun contrôleur d'éclairage pour l'instant.",
+      "addBtn": "Ajouter un contrôleur",
+      "atCap": "Un compte peut avoir {{max}} contrôleurs d'éclairage. Retirez-en un pour en ajouter un autre.",
+      "createTitle": "Ajouter un contrôleur d'éclairage",
+      "nameLabel": "Nom",
+      "namePlaceholder": "ex. Casier de la cave",
+      "cellarLabel": "Cave",
+      "noCellar": "Placé dans aucune cave",
+      "passwordLabel": "Confirmez avec votre mot de passe",
+      "passwordHint": "Ajouter un contrôleur crée un jeton d'accès, c'est pourquoi le mot de passe de votre compte est demandé.",
+      "createConfirmBtn": "Ajouter le contrôleur",
+      "creatingBtn": "Ajout…",
+      "createdShowOnce": "Copiez le jeton du contrôleur maintenant. Il ne sera plus affiché. Saisissez-le sur la page de configuration du contrôleur.",
+      "copyBtn": "Copier",
+      "copiedBtn": "Copié !",
+      "doneBtn": "Terminé",
+      "notConnected": "Pas encore connecté",
+      "connected": "Connecté",
+      "lastSeen": "Vu pour la dernière fois le {{when}}",
+      "firmware": "Firmware {{version}}",
+      "budget": "Budget de courant {{ma}} mA",
+      "testBtn": "Tester l'éclairage",
+      "testingBtn": "Test…",
+      "testNeedsConnection": "Le contrôleur doit être connecté pour tester son éclairage.",
+      "testSent": "Les trois premières LED de chaque ruban de « {{name}} » clignotent en vert pendant 30 secondes.",
+      "editBtn": "Modifier",
+      "editTitle": "Modifier le contrôleur d'éclairage",
+      "saveBtn": "Enregistrer",
+      "savingBtn": "Enregistrement…",
+      "deleteBtn": "Retirer",
+      "deleteTitle": "Retirer le contrôleur d'éclairage",
+      "deleteConfirm": "Retirer « {{name}} » ? Son jeton cesse aussitôt de fonctionner.",
+      "deletingBtn": "Retrait…",
+      "leds_one": "{{count}} LED",
+      "leds_other": "{{count}} LED",
+      "leds_many": "{{count}} LED",
+      "ledsOnStrips_one": "{{leds}} LED sur {{count}} ruban",
+      "ledsOnStrips_other": "{{leds}} LED sur {{count}} rubans",
+      "ledsOnStrips_many": "{{leds}} LED sur {{count}} rubans"
     }
   },
   "climate": {
@@ -1401,23 +1470,18 @@
     "lotFailed": "Cette bouteille est enregistrée, mais l'application aux autres bouteilles a échoué : {{error}}",
     "consumeReservedWarning": "Cette bouteille est mise de côté : {{reservation}}. La sortir mettra fin à ce projet — ne continuez qu'en connaissance de cause.",
     "personalWindow": "Votre fenêtre de dégustation",
-    "yourWindow": "votre fenêtre",
     "yourWindowTooltip": "Ce statut vient de votre propre fenêtre de dégustation pour cette bouteille, pas du profil du sommelier.",
     "personalNotReady": "Trop jeune — à partir de {{year}}",
     "personalEarly": "Jeunesse — apogée à partir de {{year}}",
     "personalLate": "Fin d'apogée — après l'apogée",
     "personalDrinkNow": "À boire maintenant",
     "personalPast": "En déclin — au-delà de votre fenêtre",
-    "windowFromYear": "à partir de {{year}}",
-    "windowUntilYear": "jusqu'en {{year}}",
     "personalPhaseDrink": "Prête à boire",
     "windowAdjust": "Ajuster",
     "windowAdjustLabel": "Ajuster votre fenêtre de dégustation",
     "windowSetOwn": "Définir votre propre fenêtre",
-    "windowSetOwnDrink": "Définir votre propre fenêtre de dégustation",
     "windowChange": "Modifier",
     "windowChangeLabel": "Modifier votre fenêtre de dégustation",
-    "windowAdjustBeta": "Le réglage de votre propre fenêtre de dégustation par glissement est en accès anticipé.",
     "windowAdjustHint": "Faites glisser une poignée, ou utilisez les flèches du clavier, une année à la fois.",
     "windowHandleDrinkFrom": "Boire à partir de",
     "windowHandlePeakFrom": "Apogée à partir de",
@@ -1481,7 +1545,6 @@
     "maturityPhaseEarly": "Jeunesse",
     "maturityPhasePeak": "Apogée ⭐",
     "maturityPhaseLate": "Fin d'apogée",
-    "maturityTimelineBeta": "La fenêtre de dégustation sous forme de frise chronologique est en accès anticipé.",
     "maturityShowDetails": "Afficher les détails",
     "maturityHideDetails": "Masquer les détails",
     "rackSlot": "emplacement",
@@ -3219,7 +3282,7 @@
       "decliningLate": "En déclin / fin d'apogée",
       "pastPrime": "{{count}} en déclin",
       "atPeak": "{{count}} à l'apogée",
-      "estValue": "Valeur estimée de la collection",
+      "estValue": "Ce que vous avez payé",
       "avgPerBottle": "moy. {{price}} / bouteille",
       "totalConsumed": "Total consommé",
       "bottlesDrunk": "Bouteilles bues",
@@ -3235,7 +3298,7 @@
     },
     "footnote": {
       "activeOnly": "Bouteilles actives uniquement",
-      "pricesConverted": "Prix convertis en {{currency}} aux taux de change du jour",
+      "pricesConverted": "Ce que vous avez payé est converti en {{currency}} au taux de change du jour de l'achat",
       "maturityData": "Données de maturité issues des profils de sommelier",
       "ownedOnly": "Seules les caves dont vous êtes propriétaire sont incluses"
     },
@@ -3987,8 +4050,6 @@
       "pickLists": {
         "title": "Listes de sortie",
         "summary": "Les bouteilles que vous allez chercher, avec la cave, le casier et l'emplacement de chacune.",
-        "earlyTitle": "Listes de sortie (accès anticipé)",
-        "earlyNote": "Les listes de sortie sont disponibles en avant-première dans l'accès anticipé. Pour les essayer, activez Paramètres → Accès anticipé → « Me montrer les nouveautés avant tout le monde ».",
         "d1": "Ajouter des bouteilles : dans votre cave, appuyez sur Sélectionner, cochez les bouteilles et choisissez « Liste de sortie ». Ou appuyez sur ⋮ → « Ajouter à une liste de sortie » sur la page d'une bouteille ou d'un vin et millésime.",
         "d2": "Choisissez une liste, ou « Nouvelle liste de sortie… » pour en créer une et lui donner un nom, par exemple Dîner du samedi.",
         "d3": "Vos listes se trouvent sous Listes de sortie dans le menu. Chacune indique où se trouve chaque bouteille, dans l'ordre où vous passez devant.",
@@ -5108,7 +5169,7 @@
       "validationFailed": "Échec de la validation (HTTP {{status}})",
       "validationNetwork": "Erreur réseau pendant la validation",
       "importFailed": "Échec de l'importation",
-      "importNetwork": "Erreur réseau pendant l'importation",
+      "importNetwork": "Cellarion n'a pas répondu. L'importation est peut-être encore en cours : ouvrez la cave dans quelques minutes pour voir quelles bouteilles ont déjà été ajoutées avant d'importer à nouveau.",
       "tooManyRows": "Impossible d'importer {{count}} lignes en une seule fois — la limite est de {{max}}. Ignorez des lignes pendant la vérification, ou divisez le fichier et importez le reste en une seconde fois.",
       "ctErrorPage": "Ce fichier est une page d'erreur CellarTracker, pas une exportation — connectez-vous à CellarTracker et refaites l'exportation.",
       "ctAvailability": "Il s'agit de la table Availability de CellarTracker — des statistiques de fenêtres de dégustation, pas une exportation de cave. Exportez plutôt la table List ou Inventory.",
@@ -6268,20 +6329,20 @@
     "feedbackSent": "Votre retour a bien été transmis à l'équipe Cellarion. La réponse arrive comme une réponse d'assistance : dans l'application sous Assistance, et par e-mail sauf si vous avez désactivé ces e-mails.",
     "openSupport": "Ouvrir l'Assistance",
     "features": {
-      "pickLists": {
-        "name": "Listes de sortie",
-        "description": "Faites la liste des bouteilles que vous allez chercher — pour un dîner, une dégustation ou ce que vous boirez ensuite — et voyez la cave, le casier et l'emplacement de chacune, dans l'ordre où vous passez devant. Cochez les bouteilles au fur et à mesure, imprimez la liste et marquez d'un coup celles que vous avez prises comme bues.",
-        "where": "Dans votre cave, appuyez sur Sélectionner, choisissez des bouteilles puis Liste de sortie, ou utilisez ⋮ → Ajouter à une liste de sortie sur la page d'une bouteille. Vos listes se trouvent sous Listes de sortie dans le menu."
-      },
-      "maturityTimeline": {
-        "name": "Fenêtre de dégustation en frise",
-        "description": "Visualisez la fenêtre de dégustation d'un vin sur une seule barre — jeunesse, apogée et fin d'apogée — avec un repère sur l'année en cours, pour voir d'un coup d'œil où en est le vin. Les années exactes restent indiquées en dessous.",
-        "where": "Sur la page d'une bouteille et sur celle d'un millésime, sous Garde et maturité."
-      },
       "wallRack": {
         "description": "Dessinez tout un mur de rangement comme un seul casier. Le mur est une grille de cases, et chaque module contient ce que contient le vôtre : un X de quatre triangles, une diagonale, une grille d'emplacements individuels, des tablettes, un compartiment ouvert ou un placard fermé. Un module peut faire plusieurs cases de large ou de haut.",
         "name": "Un mur construit avec des modules",
         "where": "Sur la page Casiers d'une cave : choisissez Nouveau casier et le type Mur."
+      },
+      "wineHeader": {
+        "name": "Un même haut de page pour le millésime et la bouteille",
+        "description": "Le vin d'abord : son nom et son millésime, qui l'a produit et où, et une petite photo à toucher pour les voir toutes. La page d'un millésime et celle d'une bouteille le présentent de la même façon, si bien que le profil de dégustation est plus haut sur un téléphone.",
+        "where": "En haut de la page d'un millésime et de celle d'une bouteille. Ajouter une photo se trouve dans le menu ⋮."
+      },
+      "yearInWine": {
+        "description": "Votre année à partir de vos propres bouteilles : ce que vous avez ouvert et ajouté, le cépage, la région et le pays que vous avez le plus bus, votre meilleure bouteille et celle que vous avez attendue le plus longtemps. Un court déroulé que vous pouvez passer, et une image à partager, avec ou sans ce que cela a coûté.",
+        "name": "Votre année en vin",
+        "where": "En haut de la page Statistiques."
       }
     }
   },
@@ -6389,7 +6450,6 @@
     "whichBottles": "Quelles bouteilles ?",
     "chooseTitle": "Choisir les bouteilles à ajouter",
     "title": "Listes de sortie",
-    "betaNote": "Les listes de sortie sont en accès anticipé.",
     "intro": "Une liste de sortie regroupe les bouteilles que vous allez chercher — pour un dîner, une dégustation ou ce que vous boirez ensuite — avec la cave, le casier et l'emplacement de chacune, dans l'ordre où vous passez devant. Pour ajouter des bouteilles, touchez Sélectionner dans votre cave, choisissez-les puis Liste de sortie, ou utilisez ⋮ sur la page d'une bouteille.",
     "none": "Aucune liste de sortie pour l'instant.",
     "countLine_one": "{{count}} bouteille · {{picked}} récupérée",
@@ -6538,5 +6598,311 @@
   "grapeColor": {
     "red": "Rouge",
     "white": "Blanc"
+  },
+  "wineHeader": {
+    "openPhotos": "Afficher les photos",
+    "photos": "Photos",
+    "betaNote": "Le vin d'abord, de la même façon sur la page d'un millésime et sur celle d'une bouteille."
+  },
+  "yearInWine": {
+    "banner": {
+      "cta": "Voir",
+      "ready": "Votre année en vin {{year}} est prête",
+      "opens": "Votre année en vin {{year}} ouvre le 1er janvier"
+    },
+    "best": {
+      "title": "Votre meilleure bouteille"
+    },
+    "betaNote": "Votre année à partir de vos propres bouteilles, en accès anticipé.",
+    "empty": "Rien n'a été enregistré en {{year}} : aucune bouteille n'est entrée ni sortie.",
+    "emptyCta": "Aller à vos caves",
+    "entry": "Votre année en vin →",
+    "favourites": {
+      "countries_one": "De {{count}} pays",
+      "countries_other": "De {{count}} pays",
+      "countries_many": "De {{count}} pays",
+      "country": "Pays",
+      "grape": "Cépage",
+      "region": "Région",
+      "title": "Ce que vous avez le plus bu"
+    },
+    "intro": {
+      "firstYear": "Votre première année avec Cellarion, d'après les bouteilles que vous avez enregistrées.",
+      "lead": "Votre année, d'après les bouteilles que vous avez enregistrées."
+    },
+    "loading": "Préparation de votre année…",
+    "longest": {
+      "days_one": "jour d'attente",
+      "days_other": "jours d'attente",
+      "days_many": "jours d'attente",
+      "months_one": "mois d'attente",
+      "months_other": "mois d'attente",
+      "months_many": "mois d'attente",
+      "title": "Celle que vous avez attendue le plus longtemps",
+      "years_one": "an d'attente",
+      "years_other": "ans d'attente",
+      "years_many": "ans d'attente"
+    },
+    "money": {
+      "basedOn": "(d'après les {{priced}} bouteilles sur {{of}} qui ont un prix)",
+      "changedMind": "Finalement, montrez-moi",
+      "dare": "Voulez-vous le savoir ?",
+      "decline": "Je préfère ne pas savoir",
+      "declined": "C'est entendu. Cela reste caché.",
+      "drank": "Payé pour ce que vous avez bu",
+      "gifted": "Offert",
+      "perBottle": "{{amount}} la bouteille",
+      "perGlass": "{{amount}} le verre",
+      "priciest": "La bouteille la plus chère que vous avez bue : {{name}}, {{price}}.",
+      "show": "Montrez-moi",
+      "spent": "Acheté cette année",
+      "title": "Ce que cela a coûté"
+    },
+    "oldest": {
+      "age_one": "{{count}} an",
+      "age_other": "{{count}} ans",
+      "age_many": "{{count}} ans",
+      "title": "Le plus vieux millésime que vous avez ouvert"
+    },
+    "opened": {
+      "added_one": "{{count}} bouteille ajoutée",
+      "added_other": "{{count}} bouteilles ajoutées",
+      "added_many": "{{count}} bouteilles ajoutées",
+      "drank_one": "bouteille bue",
+      "drank_other": "bouteilles bues",
+      "drank_many": "bouteilles bues",
+      "gifted_one": "{{count}} bouteille offerte",
+      "gifted_other": "{{count}} bouteilles offertes",
+      "gifted_many": "{{count}} bouteilles offertes",
+      "grew_one": "Votre cave compte {{count}} bouteille de plus",
+      "grew_other": "Votre cave compte {{count}} bouteilles de plus",
+      "grew_many": "Votre cave compte {{count}} bouteilles de plus",
+      "same": "Autant de bouteilles sont entrées que sorties",
+      "shrank_one": "Votre cave compte {{count}} bouteille de moins",
+      "shrank_other": "Votre cave compte {{count}} bouteilles de moins",
+      "shrank_many": "Votre cave compte {{count}} bouteilles de moins",
+      "sold_one": "{{count}} bouteille vendue",
+      "sold_other": "{{count}} bouteilles vendues",
+      "sold_many": "{{count}} bouteilles vendues",
+      "title": "Ce que vous avez ouvert",
+      "each": "Une bouteille ici en représente {{n}}",
+      "other_one": "{{count}} bouteille sortie autrement",
+      "other_other": "{{count}} bouteilles sorties autrement",
+      "other_many": "{{count}} bouteilles sorties autrement"
+    },
+    "outro": {
+      "cheers": "À {{year}} !",
+      "lead": "Tout cela d'après les bouteilles que vous avez enregistrées."
+    },
+    "pageTitle": "Votre année en vin {{year}}",
+    "share": {
+      "added_one": "{{count}} ajoutée",
+      "added_other": "{{count}} ajoutées",
+      "added_many": "{{count}} ajoutées",
+      "best": "Meilleure bouteille",
+      "costCovered": "Pour ajouter ce que cela a coûté, ouvrez d'abord la carte des coûts ci-dessus.",
+      "download": "Télécharger l'image",
+      "failed": "L'image n'a pas pu être créée. Veuillez réessayer.",
+      "preview": "L'image à partager",
+      "private": "L'image est créée sur cet appareil. Rien n'en sort à moins que vous ne la partagiez.",
+      "share": "Partager",
+      "title": "Partager votre année",
+      "withCost": "Avec ce que cela a coûté",
+      "withoutCost": "Sans ce que cela a coûté",
+      "working": "Création de l'image…"
+    },
+    "story": {
+      "back": "Retour",
+      "label": "Votre année en vin, carte par carte",
+      "next": "Suivant",
+      "progress": "Carte {{n}} sur {{total}}",
+      "skip": "Passer",
+      "pause": "Pause",
+      "play": "Reprendre"
+    },
+    "title": "Votre année en vin",
+    "watchAgain": "Revoir le déroulé",
+    "window": {
+      "atPeak_one": "{{count}} à son apogée",
+      "atPeak_other": "{{count}} à leur apogée",
+      "atPeak_many": "{{count}} à leur apogée",
+      "past_one": "{{count}} ouverte après sa fenêtre",
+      "past_other": "{{count}} ouvertes après leur fenêtre",
+      "past_many": "{{count}} ouvertes après leur fenêtre",
+      "share_one": "de la bouteille ayant une fenêtre de consommation a été ouverte dans cette fenêtre",
+      "share_other": "des {{count}} bouteilles ayant une fenêtre de consommation ont été ouvertes dans cette fenêtre",
+      "share_many": "des {{count}} bouteilles ayant une fenêtre de consommation ont été ouvertes dans cette fenêtre",
+      "title": "Au bon moment",
+      "tooYoung_one": "{{count}} ouverte avant sa fenêtre",
+      "tooYoung_other": "{{count}} ouvertes avant leur fenêtre",
+      "tooYoung_many": "{{count}} ouvertes avant leur fenêtre"
+    },
+    "bubbles": {
+      "lead_one": "de bulles, dans votre {{count}} bouteille de vin effervescent",
+      "lead_other": "de bulles, dans vos {{count}} bouteilles de vin effervescent",
+      "lead_many": "de bulles, dans vos {{count}} bouteilles de vin effervescent",
+      "note": "Il en monte environ un million dans chaque verre.",
+      "title": "Bulles"
+    },
+    "colours": {
+      "title": "Votre année en couleurs"
+    },
+    "length": {
+      "lead_one": "votre {{count}} bouteille, mise bout à bout",
+      "lead_other": "vos {{count}} bouteilles, mises bout à bout",
+      "lead_many": "vos {{count}} bouteilles, mises bout à bout",
+      "than": {
+        "bicycle": "Plus long qu'un vélo",
+        "blueWhale": "Plus long qu'une baleine bleue",
+        "bowlingLane": "Plus long qu'une piste de bowling",
+        "bus": "Plus long qu'un bus de ville",
+        "car": "Plus long qu'une voiture",
+        "footballPitch": "Plus long qu'un terrain de football",
+        "jumboJet": "Plus long qu'un jumbo-jet",
+        "pool": "Plus long qu'un bassin olympique"
+      },
+      "title": "Bout à bout"
+    },
+    "months": {
+      "peak_one": "Votre plus gros mois a été {{month}} : {{count}} bouteille",
+      "peak_other": "Votre plus gros mois a été {{month}} : {{count}} bouteilles",
+      "peak_many": "Votre plus gros mois a été {{month}} : {{count}} bouteilles",
+      "title": "Mois par mois"
+    },
+    "patience": {
+      "title": "L'attente en valait la peine"
+    },
+    "timeTravel": {
+      "back": "En remontant depuis {{year}}, cela mène à l'année {{to}}.",
+      "backBc": "En remontant depuis {{year}}, cela mène à l'an {{to}} av. J.-C.",
+      "bc": "{{year}} av. J.-C.",
+      "lead": "L'âge de toutes les bouteilles que vous avez bues, additionné.",
+      "title": "Voyage dans le temps",
+      "years_one": "an",
+      "years_other": "ans",
+      "years_many": "ans"
+    },
+    "weight": {
+      "lead_one": "la {{count}} bouteille que vous avez ajoutée, pleine",
+      "lead_other": "les {{count}} bouteilles que vous avez ajoutées, pleines",
+      "lead_many": "les {{count}} bouteilles que vous avez ajoutées, pleines",
+      "than": {
+        "bear": "Plus lourd qu'un ours brun",
+        "car": "Plus lourd qu'une petite voiture",
+        "dog": "Plus lourd qu'un labrador",
+        "horse": "Plus lourd qu'un cheval",
+        "panda": "Plus lourd qu'un panda géant",
+        "piano": "Plus lourd qu'un piano droit",
+        "watermelon": "Plus lourd qu'une pastèque"
+      },
+      "title": "Ça pèse lourd"
+    },
+    "world": {
+      "title": "Autour du monde"
+    },
+    "invite": {
+      "lead": "Environ une minute pour parcourir votre année : ce que vous avez ouvert, ce que vous avez le plus bu, et quelques surprises.",
+      "where": "Vous la retrouverez plus tard en haut de la page Statistiques.",
+      "later": "Pas maintenant"
+    }
+  },
+  "cellarLights": {
+    "showInCellar": "Montrer dans la cave",
+    "locateLit": "Son emplacement dans {{rack}} est allumé. Il s'éteint de lui-même dans {{minutes}} min.",
+    "superseded": "Quelqu'un d'autre a allumé la cave au même moment. Réessayez.",
+    "turnOff": "Éteindre",
+    "showOnLights": "Montrer avec l'éclairage",
+    "showOnLightsHint": "Tant que cette option est activée, l'éclairage de la cave suit cet écran : les bouteilles que vous cherchez, touchez ou cochez s'allument pendant quelques minutes, et sur la page Casiers, les couleurs et les zones des casiers aussi.",
+    "zoneHint": "Montrer cette zone avec l'éclairage",
+    "firstFound": "Seules les {{max}} premières bouteilles trouvées sont allumées.",
+    "notShown": "Non affichées : {{list}}",
+    "why": {
+      "not_in_rack": "Cette bouteille n'est pas dans un casier.",
+      "rack_without_lights": "Son casier n'a pas d'éclairage configuré.",
+      "map_stale": "Son casier a changé depuis la configuration de son éclairage. Configurez-le à nouveau sur la page Casiers.",
+      "place_without_light": "Son emplacement n'a pas de LED dans le plan d'éclairage de son casier.",
+      "controller_away": "Le contrôleur d'éclairage de son casier n'est pas connecté pour le moment.",
+      "not_in_cellar": "Cette bouteille n'est plus dans la cave.",
+      "frame_full": "Trop de bouteilles à allumer en même temps.",
+      "other": "Elle n'a pas pu être montrée avec l'éclairage."
+    },
+    "whyShort": {
+      "not_in_rack": "hors casier",
+      "rack_without_lights": "dans des casiers sans éclairage",
+      "map_stale": "dans des casiers modifiés depuis la configuration de leur éclairage",
+      "place_without_light": "à des emplacements sans LED",
+      "controller_away": "contrôleur d'éclairage non connecté",
+      "not_in_cellar": "plus dans la cave",
+      "frame_full": "trop nombreuses pour être allumées en même temps",
+      "other": "n'ont pas pu être affichées"
+    }
+  },
+  "rackLights": {
+    "menuItem": "Configurer l'éclairage…",
+    "title": "Éclairage de {{rack}}",
+    "intro": "Indiquez où passe le ruban LED derrière ce casier, puis parcourez les emplacements pour les vérifier. Les emplacements sont numérotés comme Cellarion dessine le casier : l'emplacement 1 est en haut à gauche, puis rangée par rangée.",
+    "notSupported": "L'éclairage ne peut pas encore être configuré pour ce type de casier. Il fonctionne avec les casiers en grille et avec les étagères qui accueillent une bouteille par emplacement.",
+    "stale": "Ce casier a changé depuis la configuration de son éclairage : vérifiez et enregistrez à nouveau.",
+    "takenByOther": "Un autre membre a configuré l'éclairage de ce casier avec son propre contrôleur d'éclairage ({{name}}). Lui seul peut le modifier.",
+    "controllerAway": "Le contrôleur d'éclairage de ce plan n'est plus placé dans cette cave, donc le plan n'allume rien. Enregistrez-en un nouveau, ou supprimez-le.",
+    "noController": "Placez d'abord l'un de vos contrôleurs d'éclairage dans cette cave : Paramètres → Contrôleurs d'éclairage.",
+    "controllerLabel": "Contrôleur d'éclairage",
+    "controllerNotConnected": "{{name}} (non connecté)",
+    "stripLabel": "Ruban",
+    "stripOption": "Ruban {{n}} · {{leds}} LED",
+    "ledsPerPlaceLabel": "LED par bouteille",
+    "ledsPerPlaceAuto": "Automatique",
+    "notConnected": "« {{name}} » n'est pas connecté. Le curseur et le parcours ont besoin qu'il soit allumé et connecté à votre Wi-Fi ; dans Paramètres → Contrôleurs d'éclairage, Tester l'éclairage montre si Cellarion le joint.",
+    "checkAgain": "Vérifier à nouveau",
+    "sliderTitle": "Trouver une LED",
+    "sliderHint": "Déplacez la LED allumée le long du ruban jusqu'à ce qu'elle soit derrière la bouteille que vous marquez.",
+    "sliderLabel": "LED à allumer",
+    "ledBack": "Une LED en arrière",
+    "ledOn": "Une LED en avant",
+    "ledNow": "LED {{led}}",
+    "rowsTitle": "Rangées",
+    "rowsHint": "Pour la première et la dernière bouteille de la rangée 1, de la rangée 2 et de la dernière rangée : allumez la LED derrière la bouteille et appuyez sur Premier ou Dernier. Laissez ensuite Cellarion deviner les autres rangées.",
+    "rowLabel": "Rangée {{row}}",
+    "first": "Premier",
+    "last": "Dernier",
+    "firstLed": "Rangée {{row}} : LED derrière le premier emplacement",
+    "lastLed": "Rangée {{row}} : LED derrière le dernier emplacement",
+    "guessed": "devinée",
+    "guessBtn": "Deviner les autres rangées",
+    "guessing": "Estimation…",
+    "guessNeeds": "Marquez d'abord les rangées 1 et 2 ; marquer aussi la dernière rangée améliore l'estimation.",
+    "snake": "Le ruban serpente : il fait demi-tour au bout de chaque rangée.",
+    "sameWay": "Toutes les rangées vont dans le même sens.",
+    "warnings": {
+      "lastRowDirection": "La rangée {{row}} va dans l'autre sens que ne le suggèrent les rangées 1 et 2 : vérifiez sa première et sa dernière LED.",
+      "beforeFirstLed": "Certaines rangées commenceraient avant la première LED : vérifiez les rangées 1 et 2.",
+      "pastLastLed": "Certaines rangées finiraient après la dernière LED du ruban ({{leds}} LED) : vérifiez la dernière rangée."
+    },
+    "walkTitle": "Parcourir les emplacements",
+    "walkHint": "Touchez un emplacement : il s'allume comme l'indiquent les rangées ci-dessus, enregistrées ou non. Si sa lumière tombe une LED à côté, décalez-le.",
+    "walkNeedsRow": "Marquez la première et la dernière LED d'une rangée pour allumer ses emplacements.",
+    "gridLabel": "Emplacements du casier",
+    "placeBottle": "Emplacement {{place}} : {{wine}}",
+    "placeUnusable": "Emplacement {{place}} : marqué comme inutilisable",
+    "placeEmpty": "Emplacement {{place}} : vide",
+    "placeLed": "LED {{first}}",
+    "placeLedRange": "LED {{first}}–{{last}}",
+    "nudged": "décalé de {{by}}",
+    "previous": "◀ Précédent",
+    "next": "Suivant ▶",
+    "nudgeBack": "Décaler −1",
+    "nudgeOn": "Décaler +1",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré. L'éclairage est configuré pour ce casier.",
+    "saveNeedsRow": "Marquez au moins une rangée avec sa première et sa dernière LED pour enregistrer.",
+    "removeBtn": "Supprimer le plan d'éclairage",
+    "removeConfirm": "Supprimer cet éclairage ? Pour le configurer à nouveau, il faudra parcourir le casier une nouvelle fois.",
+    "removeYes": "Supprimer",
+    "removing": "Suppression…",
+    "removed": "Le plan d'éclairage de ce casier est supprimé.",
+    "leftOut_one": "{{count}} emplacement d'une couche supérieure ou d'une rangée arrière n'est pas encore éclairé.",
+    "leftOut_other": "{{count}} emplacements de couches supérieures ou de rangées arrière ne sont pas encore éclairés.",
+    "leftOut_many": "{{count}} emplacements de couches supérieures ou de rangées arrière ne sont pas encore éclairés."
   }
 }
