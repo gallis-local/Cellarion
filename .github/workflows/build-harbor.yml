@@ -38,6 +38,13 @@ on:
         type: boolean
         default: false
 
+# One build at a time. After a fork sync both the push and fork-sync.yml's
+# dispatch can start this workflow for the same commit; the second run waits,
+# then finds the version in Harbor and skips.
+concurrency:
+  group: build-harbor
+  cancel-in-progress: false
+
 env:
   REGISTRY: core.harbor.e.gallis.cloud
   UPSTREAM_REPO: jagduvi1/Cellarion

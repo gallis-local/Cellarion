@@ -18,11 +18,23 @@ name: Sync fork with upstream
 # trigger build-harbor.yml. No workflow anywhere else in gallis-local does
 # this today; it's fork-specific, not a copy of an existing pattern.
 #
-# The push above is authenticated with GITHUB_TOKEN, and GitHub does not let
-# a GITHUB_TOKEN-authored push trigger other workflows' `on: push` (anti-
-# recursion safeguard) -- so build-harbor.yml would never fire on its own
-# after a sync. Explicitly dispatching it via the API sidesteps that: an
-# API-triggered workflow_dispatch is exempt from the same restriction.
+# The push is authenticated with the FORK_SYNC_TOKEN repository secret, not
+# GITHUB_TOKEN. GitHub refuses any GITHUB_TOKEN push that contains a commit
+# touching `.github/workflows/**` ("refusing to allow a GitHub App to create
+# or update workflow ... without `workflows` permission"), and GITHUB_TOKEN
+# cannot be granted that permission. Upstream edits its workflows most weeks,
+# so the sync failed on 4 of the 5 Sundays up to 2026-12-06 and the fork sat
+# 141 commits behind. FORK_SYNC_TOKEN is a fine-grained personal access token
+# scoped to this repository only, with Contents: read and write and
+# Workflows: read and write. When it expires the first step fails with a
+# message that says so.
+#
+# The Harbor build is still dispatched explicitly after a sync. A push made
+# with a personal token does start build-harbor.yml's `on: push`, but only
+# when the merge touches backend/, frontend/ or rembg/; the dispatch covers a
+# release that changes none of them. When both start, build-harbor.yml's
+# concurrency group runs them one after the other and the second one finds
+# the version in Harbor and skips.
 
 on:
   schedule:
@@ -37,11 +49,29 @@ jobs:
   sync:
     runs-on: [self-hosted, x64]
     steps:
+      - name: Check the sync token
+        env:
+          FORK_SYNC_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$FORK_SYNC_TOKEN" ]]; then
+            echo "::error::The FORK_SYNC_TOKEN secret is not set. See the comment at the top of fork-sync.yml."
+            exit 1
+          fi
+          CODE=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $FORK_SYNC_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}")
+          if [[ "$CODE" != "200" ]]; then
+            echo "::error::FORK_SYNC_TOKEN was refused (HTTP $CODE). It has probably expired: create a new one and update the secret."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.FORK_SYNC_TOKEN }}
 
       - name: Merge upstream into main
         id: sync
