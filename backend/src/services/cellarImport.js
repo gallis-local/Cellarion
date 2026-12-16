@@ -54,8 +54,7 @@ const { getMaxPosition, fitCabinetTypeConfig } = require('../utils/rackGeometry'
 const { importedRackShape } = require('../utils/wallGeometry');
 const { resolveRating } = require('../utils/ratingUtils');
 const { normalizeBottleSize, DEFAULT_SIZE } = require('../config/bottleSizes');
-const { normalizeBarcode } = require('../utils/barcode');
-const { learnBarcodesSoon } = require('./barcodeRegistry');
+const { applyImportedBottleFields, learnImportedBarcodes } = require('./importedBottleFields');
 const { stripHtml } = require('../utils/sanitize');
 const { parseAndValidateVintage, parseDrinkYear, importablePurchaseDate } = require('../utils/validation');
 const { photoVintage } = require('../utils/imageVintage');
@@ -174,6 +173,13 @@ function exportBottleToItem(b) {
     region: b.region || '',
     appellation: b.appellation || '',
     type: b.type || '',
+    // A sparkling rosé stays one, and a classified growth keeps its tier, when
+    // the wine has to be auto-created on the destination.
+    colour: b.colour || undefined,
+    classification: b.classification || undefined,
+    // The Other category: a drink that is not wine is minted with the non-wine
+    // flag instead of as an untyped wine in the shared registry.
+    nonWine: String(b.category || '').trim().toLowerCase() === 'other',
     // Grape variety names — reconstructed on the destination via findOrCreateWine
     // → findOrCreateGrapes when the wine has to be auto-created.
     grapes: Array.isArray(b.grapes) ? b.grapes : undefined,
@@ -192,7 +198,7 @@ function exportBottleToItem(b) {
     // like routes/import.js does, so a bad imported year never fails the bottle.
     drinkFrom: b.drinkFrom,
     drinkTo: b.drinkTo,
-    // Reservation ("spoken for") — sanitized in buildBottle like the window.
+    // Reservation ("spoken for") — kept or dropped by applyImportedBottleFields.
     reservedFor: b.reservedFor,
     reservedUntil: b.reservedUntil,
     rating: b.rating,
@@ -423,6 +429,7 @@ async function resolveWine(item, userId, cache, result, demoMode = false) {
       // reaches the mint and can't create pending rows either.
       { name, producer, country: item.country, region: item.region,
         appellation: item.appellation, type: item.type, colour: item.colour,
+        classification: item.classification,
         grapes: Array.isArray(item.grapes) ? item.grapes : [] },
       userId,
       // demo: match existing only; else match >= 0.95 or create. allowPending:
@@ -433,7 +440,11 @@ async function resolveWine(item, userId, cache, result, demoMode = false) {
       { confirmCreate: true, matchOnly: demoMode, createdVia: 'import', allowPending: !demoMode,
         // The same rule as the file import (routes/import.js /confirm): where
         // the server checks imported wines, a wine this mints waits for it.
-        ...(!demoMode && importPolicy.checksNewWines() ? { unchecked: true } : {}) }
+        ...(!demoMode && importPolicy.checksNewWines() ? { unchecked: true } : {}),
+        // A wine this call mints is born non-wine flagged, so the one index
+        // call the mint makes keeps it out of public search; a row that
+        // MATCHES an existing wine is left to a curator, as in Import bottles.
+        ...(item.nonWine === true ? { nonWine: true } : {}) }
     );
     if (wine) {
       if (created) {
@@ -442,6 +453,10 @@ async function resolveWine(item, userId, cache, result, demoMode = false) {
           result.pendingIdentityCount = (result.pendingIdentityCount || 0) + 1;
         } else if (wine.uncheckedIdentity) {
           result.uncheckedCount = (result.uncheckedCount || 0) + 1;
+        }
+        if (item.nonWine === true) {
+          logAudit({ user: { id: String(userId), roles: ['user'] } }, 'wine.nonWine', { type: 'wine', id: wine._id },
+            { via: 'import', value: true, name: wine.name, producer: wine.producer || null });
         }
         // confirmCreate skips the soft-zone prompt by design (imports must not
         // stall) — but a creation that sailed past a >=0.85 candidate is the
@@ -504,14 +519,6 @@ function buildBottle({ cellarId, ownerId, item, canonicalVintage, wineDefinition
     drinkTo = undefined;
   }
 
-  // Reservation ("spoken for") — same drop-don't-fail sanitization: a bad
-  // year is silently omitted, the free-text note is stripped and capped.
-  const reservedCheck = parseDrinkYear(item.reservedUntil, 'reservedUntil');
-  const reservedUntil = reservedCheck.ok ? reservedCheck.value : undefined;
-  const reservedFor = typeof item.reservedFor === 'string' && item.reservedFor.trim()
-    ? stripHtml(item.reservedFor).slice(0, 200)
-    : undefined;
-
   const bottle = new Bottle({
     cellar: cellarId,
     user: ownerId,
@@ -525,8 +532,6 @@ function buildBottle({ cellarId, ownerId, item, canonicalVintage, wineDefinition
     bottleSize: normalizeBottleSize(item.bottleSize) || DEFAULT_SIZE,
     purchaseDate: importablePurchaseDate(item.purchaseDate),
     purchaseLocation: stripHtml(item.purchaseLocation),
-    purchaseUrl: item.purchaseUrl || undefined,
-    barcode: normalizeBarcode(item.barcode) || undefined,
     location: stripHtml(item.location),
     notes: stripHtml(item.notes),
     // Cut to what a bottle keeps, as the CSV import does: a longer one
@@ -534,8 +539,6 @@ function buildBottle({ cellarId, ownerId, item, canonicalVintage, wineDefinition
     occasion: typeof occasion === 'string' ? occasion.slice(0, 500) : occasion,
     drinkFrom,
     drinkTo,
-    reservedFor,
-    reservedUntil,
   });
   if (item.dateAdded) bottle.createdAt = new Date(item.dateAdded);
   // Restore the cellar journey from the export when present (names + dates only —
@@ -917,23 +920,10 @@ async function buildCellarContents({ cellarId, ownerId, userId, cellar, items, i
         if (!isNaN(arrived.getTime())) bottle.arrivedAt = arrived;
       }
 
-      // Restore open-bottle (Coravin / preservation) state — invalid values
-      // are dropped rather than failing the bottle (schema-mirrored bounds).
-      // Never on a bottle still on order: it cannot have been opened.
-      if (item.openedAt && bottle.status !== ORDERED_STATUS) {
-        const openedDate = new Date(item.openedAt);
-        if (!isNaN(openedDate.getTime())) {
-          bottle.openedAt = openedDate;
-          const METHODS = ['coravin', 'inert-gas', 'vacuum', 'sparkling-stopper', 'recorked'];
-          if (METHODS.includes(item.preservationMethod)) bottle.preservationMethod = item.preservationMethod;
-          if (Array.isArray(item.pours)) {
-            bottle.pours = item.pours
-              .map((p) => ({ at: p?.at ? new Date(p.at) : new Date(), ml: Math.round(Number(p?.ml)) }))
-              .filter((p) => !isNaN(p.at.getTime()) && Number.isFinite(p.ml) && p.ml >= 1 && p.ml <= 6000)
-              .slice(0, 100);
-          }
-        }
-      }
+      // The barcode, shop link, reservation and open-bottle (Coravin /
+      // preservation) state; after the status, since a bottle on order gets
+      // no opened state.
+      applyImportedBottleFields(bottle, item);
 
       await bottle.save();
       result.bottlesCreated++;
@@ -1106,7 +1096,7 @@ async function importCellar(userId, cellar, opts) {
 
   // A restored cellar's barcodes teach the registry as bottles added by hand
   // do (services/barcodeRegistry.js); a demo clone teaches nothing.
-  if (!opts.demoMode) learnBarcodesSoon(items.map((it) => normalizeBarcode(it.barcode)), { via: 'import' });
+  if (!opts.demoMode) learnImportedBarcodes(items);
 
   return result;
 }
@@ -1116,6 +1106,7 @@ module.exports = {
   archivePathToUrl,
   resolveTargets,
   exportBottleToItem,
+  resolveWine,
   buildBottle,
   attachMaturity,
   attachImages,

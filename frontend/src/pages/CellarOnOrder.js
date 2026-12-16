@@ -18,6 +18,8 @@ import {
 import './CellarDetail.css';
 import './CellarOnOrder.css';
 import { formatVintage } from '../utils/vintage';
+import Icon from '../components/Icon';
+import { X } from 'lucide-react';
 
 /**
  * Bottles bought for this cellar that have not arrived yet (status
@@ -109,8 +111,8 @@ function CellarOnOrder() {
       {error && (
         <div className="alert alert-error" role="alert">
           {error}
-          <button type="button" className="btn btn-small btn-secondary" style={{ marginLeft: '0.75rem' }} onClick={() => setError(null)}>
-            ✕
+          <button type="button" className="btn btn-small btn-secondary" style={{ marginLeft: '0.75rem' }} onClick={() => setError(null)} aria-label={t('common.close', 'Close')}>
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -136,7 +138,7 @@ function CellarOnOrder() {
         <div className="alert alert-success on-order-arrived" role="status">
           <span>{t('onOrder.arrivedNote', { count: arrived.count })}</span>
           <Link to={`/cellars/${id}/racks`} className="on-order-arrived-link">{t('onOrder.placeInRack')}</Link>
-          <button type="button" className="on-order-arrived-close" aria-label={t('common.close', 'Close')} onClick={() => setArrived(null)}>✕</button>
+          <button type="button" className="on-order-arrived-close" aria-label={t('common.close', 'Close')} onClick={() => setArrived(null)}><Icon icon={X} size="sm" /></button>
         </div>
       )}
 
@@ -367,6 +369,7 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
             <label className="on-order-field">
               <span>{t('onOrder.howMany')}</span>
               <input
+                className="input"
                 type="number"
                 min={1}
                 max={count}
@@ -378,7 +381,7 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
           )}
           <label className="on-order-field">
             <span>{t('onOrder.arrivedOn')}</span>
-            <input type="date" value={date} max={todayInput()} onChange={(e) => setDate(e.target.value)} />
+            <input className="input" type="date" value={date} max={todayInput()} onChange={(e) => setDate(e.target.value)} />
           </label>
           <div className="on-order-arrive-actions">
             <button type="button" className="btn btn-primary btn-small" onClick={confirmArrived} disabled={busy}>
@@ -396,6 +399,7 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
           <label className="on-order-field">
             <span>{t('onOrder.qtyLabel', 'Bottles on this order')}</span>
             <input
+              className="input"
               type="number"
               inputMode="numeric"
               min={1}
@@ -429,6 +433,7 @@ function OnOrderGroup({ group, cellarId, canEdit, onArrived, onMonthChanged, onA
           <label className="on-order-field">
             <span>{t('addBottle.expectedArrival')}</span>
             <input
+              className="input"
               type="month"
               placeholder="YYYY-MM"
               pattern="\d{4}-\d{2}"

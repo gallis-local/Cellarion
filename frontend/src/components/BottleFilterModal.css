@@ -36,11 +36,6 @@
   color: var(--color-primary);
 }
 
-.bfm-section-icon {
-  font-size: 1rem; /* type-scale: exception: icon glyph */
-  line-height: 1;
-}
-
 .bfm-section-label {
   flex: 1;
 }
@@ -193,6 +188,11 @@
   font: var(--text-caption);
   color: var(--color-text-muted);
   margin-top: 0.35rem;
+}
+
+/* "Count the bottles I drank", under the rating range. */
+.bfm-drunk-ratings {
+  margin-top: 0.75rem;
 }
 
 /* ── Footer ── */

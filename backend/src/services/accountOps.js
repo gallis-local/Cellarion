@@ -19,6 +19,7 @@ const { originFrom } = require('../utils/contributionOrigin');
 const { stripHtml } = require('../utils/sanitize');
 const { SUPPORTED_CURRENCIES } = require('../config/currencies');
 const featureFlags = require('../config/featureFlags');
+const { notifyContactOfTicket } = require('./supportTicketNotice');
 
 // Allow-lists — the single source of truth for the REST routes and the MCP
 // tools, so both validate byte-for-byte identically.
@@ -38,6 +39,7 @@ const LANGUAGE_TAG_MAX = 35;
 const ALLOWED_RATING_SCALES = ['5', '20', '100'];
 const ALLOWED_TEMPERATURE_UNITS = ['C', 'F'];
 const ALLOWED_RACK_NAV = ['auto', 'room', 'rack'];
+const ALLOWED_CARD_IMAGE = ['bottle', 'label'];
 const ALLOWED_RESTOCK_SCOPE = ['all', 'cellar'];
 const ALLOWED_VISIBILITY = ['public', 'private'];
 const { SUPPORT_CATEGORIES, CELLAR_SORTS, COLLAPSIBLE_BLOCKS } = require('../config/constants');
@@ -53,7 +55,7 @@ const err = (status, message) => ({ status, message });
  * the user. Returns { update } or { error }.
  */
 async function buildPreferencesUpdate(userId, body = {}) {
-  const { currency, language, ratingScale, rackNavigation, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit } = body;
+  const { currency, language, ratingScale, rackNavigation, cardImage, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit } = body;
   const update = {};
 
   if (temperatureUnit !== undefined) {
@@ -130,6 +132,13 @@ async function buildPreferencesUpdate(userId, body = {}) {
       return { error: err(400, `Invalid rack navigation. Allowed: ${ALLOWED_RACK_NAV.join(', ')}`) };
     }
     update['preferences.rackNavigation'] = rackNavigation;
+  }
+
+  if (cardImage !== undefined) {
+    if (!ALLOWED_CARD_IMAGE.includes(cardImage)) {
+      return { error: err(400, `Invalid card image. Allowed: ${ALLOWED_CARD_IMAGE.join(', ')}`) };
+    }
+    update['preferences.cardImage'] = cardImage;
   }
 
   if (restockScope !== undefined) {
@@ -260,6 +269,8 @@ async function updateProfile(userId, body) {
  * the feature by key, and when it brings no subject the subject is the
  * feature's English title, so the admin queue reads the same whatever
  * language the feedback came in.
+ *
+ * The site's contact address is told by email (services/supportTicketNotice).
  */
 async function createSupportTicket(userId, { category, subject, message, feature } = {}) {
   if (!SUPPORT_CATEGORIES.includes(category)) {
@@ -289,6 +300,9 @@ async function createSupportTicket(userId, { category, subject, message, feature
     message: stripHtml(message),
     ...(featureKey ? { feature: featureKey } : {}),
   });
+  // Not awaited: the email goes out in the background (it logs its own
+  // failure), so a slow mail server never holds up the ticket.
+  notifyContactOfTicket(ticket, 'created');
   return { ticket };
 }
 
@@ -300,7 +314,8 @@ const TICKET_REPLY_CAP = 30;
  * reply box (POST /api/support/:id/reply) and the MCP reply_to_ticket tool
  * share this. Closed tickets refuse — the path there is a fresh ticket. A
  * user reply flips status back to 'open' so the ticket resurfaces in the
- * admin queue (sorted by status + recency).
+ * admin queue (sorted by status + recency), and the site's contact address is
+ * told by email (services/supportTicketNotice).
  */
 async function replyToTicket(userId, ticketId, message) {
   if (!mongoose.Types.ObjectId.isValid(String(ticketId))) {
@@ -321,6 +336,8 @@ async function replyToTicket(userId, ticketId, message) {
   ticket.replies.push({ author: 'user', by: userId, message: stripHtml(message) });
   ticket.status = 'open';
   await ticket.save();
+  // Not awaited, like the notice for a new ticket (createSupportTicket).
+  notifyContactOfTicket(ticket, 'replied');
   return { ticket };
 }
 
@@ -525,6 +542,7 @@ module.exports = {
   LANGUAGE_TAG_MAX,
   ALLOWED_RATING_SCALES,
   ALLOWED_RACK_NAV,
+  ALLOWED_CARD_IMAGE,
   ALLOWED_RESTOCK_SCOPE,
   ALLOWED_CELLAR_SORTS,
   ALLOWED_VISIBILITY,

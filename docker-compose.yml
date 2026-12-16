@@ -8,7 +8,7 @@ services:
     # Digest-pinned (security audit L-11): mongo:7 is a moving minor tag.
     # Dependabot's docker-compose ecosystem bumps this; the tag is kept for
     # readability.
-    image: mongo:7@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
+    image: mongo:7@sha256:9cd8fe3671ece58fce719a18daf16aab516a971f5f5ba59bed330ae10778c20f
     container_name: cellarion-mongo
     restart: unless-stopped
     security_opt:
@@ -48,7 +48,7 @@ services:
     # Digest-pinned (security audit L-11) to the multi-arch index digest, so
     # amd64 and arm64 hosts both pull. Dependabot's docker-compose ecosystem
     # bumps the tag and digest together.
-    image: getmeili/meilisearch:v1.59.0@sha256:159db8c7967f7443f7f4b73fe0382e31cbdc27727641d9867d246c71685ad0e5
+    image: getmeili/meilisearch:v1.60.0@sha256:baad19324a589607f2d3782923ebbfecc20c1fd57e09a2491234256d35f269c3
     container_name: cellarion-meilisearch
     restart: unless-stopped
     security_opt:
@@ -296,7 +296,7 @@ services:
       resources:
         limits:
           memory: 64M
-    # 8080: nginxinc/nginx-unprivileged serve stage — non-root nginx cannot
+    # 8080: nginx/nginx-unprivileged serve stage — non-root nginx cannot
     # bind :80. Local port 80 mapping lives in docker-compose.override.yml.
     expose:
       - "8080"
@@ -363,7 +363,7 @@ services:
   umami-db:
     # Digest-pinned (security audit L-11). Dependabot's docker-compose ecosystem
     # bumps it.
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     container_name: cellarion-umami-db
     restart: unless-stopped
     profiles: ["analytics"]

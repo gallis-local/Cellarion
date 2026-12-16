@@ -3,6 +3,8 @@ import { lazy } from '../utils/lazyWithReload';
 import { useParams, Link } from 'react-router-dom';
 import { useCameBack } from '../utils/useBackHere';
 import { validScope, keepKnownCellars } from '../utils/savedScope';
+import { readStored, writeStored } from '../utils/safeStorage';
+import { HISTORY_SORTS, DEFAULT_HISTORY_SORT } from '../utils/cellarSort';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import RatingDisplay from '../components/RatingDisplay';
@@ -24,18 +26,20 @@ import '../components/BottleUndoNotice.css';
 import { formatVintage } from '../utils/vintage';
 import { sweetnessChipLabel } from '../utils/sweetnessCategory';
 import { formatDate, formatPrice } from '../utils/appLocale';
+import Icon from '../components/Icon';
+import { Check, ChevronRight, Coins, Gift, Heart, ListFilter, Package, Plus, RotateCcw, Wine, X } from 'lucide-react';
 
 const AddMoreBottlesModal = lazy(() => import('../components/AddMoreBottlesModal'));
 
-// Bottles per page. The first page is the newest bottles of every section; a
-// section's "Load more" continues after the last bottle it shows.
+// Bottles per page. The first page is the top of every section in the chosen
+// order; a section's "Load more" continues after the last bottle it shows.
 const PAGE_SIZE = 50;
 
 const REASON_CONFIG = {
-  drank:  { icon: '🍷', className: 'drank' },
-  gifted: { icon: '🎁', className: 'gifted' },
-  sold:   { icon: '💰', className: 'sold' },
-  other:  { icon: '📦', className: 'other' },
+  drank:  { icon: Wine, className: 'drank' },
+  gifted: { icon: Gift, className: 'gifted' },
+  sold:   { icon: Coins, className: 'sold' },
+  other:  { icon: Package, className: 'other' },
 };
 
 // Which section a bottle is listed in (the server counts them the same way).
@@ -43,13 +47,34 @@ const reasonOf = (bottle) => {
   const reason = bottle.consumedReason || bottle.status;
   return REASON_CONFIG[reason] ? reason : 'other';
 };
-// Where a section's next page starts: after this bottle (?before).
+// Where a section's next page starts, in the default order: after this
+// bottle (?before). In another order: after the last of its AFTER_IDS last
+// bottles still in the history (?after; the server reads as many).
 const cursorOf = (bottle) => `${bottle.consumedAt || ''}|${bottle._id}`;
+const AFTER_IDS = 10;
 
-// What the history view was showing — search, filters and scope — kept per
-// cellar for this tab, so Back from a bottle finds the same list instead of
-// starting over. Only Back/Forward (or a reload) restores it — a link to the
-// history opens it fresh.
+// The sort select's labels: the cellar page's, with newest and oldest meaning
+// the day a bottle left.
+const HISTORY_SORT_LABELS = {
+  '-consumedAt': 'cellarDetail.sortNewest',
+  consumedAt: 'cellarDetail.sortOldest',
+  name: 'cellarDetail.sortNameAZ',
+  '-name': 'cellarDetail.sortNameZA',
+  producer: 'cellarDetail.sortProducerAZ',
+  '-producer': 'cellarDetail.sortProducerZA',
+  vintage: 'cellarDetail.sortVintageOld',
+  '-vintage': 'cellarDetail.sortVintageNew',
+  price: 'cellarDetail.sortPriceLow',
+  '-price': 'cellarDetail.sortPriceHigh',
+  '-quantity': 'cellarDetail.sortQuantityMost',
+  quantity: 'cellarDetail.sortQuantityFewest',
+  maturity: 'cellarDetail.sortMaturity',
+};
+
+// What the history view was showing — search, filters, order and scope —
+// kept per cellar for this tab, so Back from a bottle finds the same list
+// instead of starting over. Only Back/Forward (or a reload) restores it — a
+// link to the history opens it fresh.
 const HISTORY_VIEW_PREFIX = 'cellarion.historyView.';
 const DEFAULT_HISTORY_FILTERS = {
   search: '',
@@ -58,11 +83,15 @@ const DEFAULT_HISTORY_FILTERS = {
 };
 const readSavedHistoryView = (cellarId) => {
   try {
-    const v = JSON.parse(sessionStorage.getItem(HISTORY_VIEW_PREFIX + cellarId) || 'null');
+    const v = JSON.parse(readStored(HISTORY_VIEW_PREFIX + cellarId, 'session') || 'null');
     if (!v || typeof v !== 'object') return null;
-    return { filters: { ...DEFAULT_HISTORY_FILTERS, ...(v.filters || {}) }, scope: validScope(v.scope, cellarId) };
+    return {
+      filters: { ...DEFAULT_HISTORY_FILTERS, ...(v.filters || {}) },
+      sort: HISTORY_SORTS.includes(v.sort) ? v.sort : DEFAULT_HISTORY_SORT,
+      scope: validScope(v.scope, cellarId),
+    };
   } catch {
-    return null;
+    return null; // a stored value that is not JSON
   }
 };
 
@@ -93,6 +122,7 @@ function CellarHistory() {
   const cameBack = useCameBack();
   const [savedView] = useState(() => (cameBack ? readSavedHistoryView(id) : null));
   const [filters, setFilters] = useState(() => savedView?.filters || DEFAULT_HISTORY_FILTERS);
+  const [sort, setSort] = useState(() => savedView?.sort || DEFAULT_HISTORY_SORT);
   const [facets, setFacets] = useState(null);
   const [baseFacets, setBaseFacets] = useState(null);
   const [facetMeta, setFacetMeta] = useState(null);
@@ -123,21 +153,22 @@ function CellarHistory() {
   }, [apiFetch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset the scope to just this cellar whenever the user navigates to a
-  // different cellar's history (the filters carry over) — unless coming back
-  // to it, when its own remembered view returns.
+  // different cellar's history (the filters and the order carry over) —
+  // unless coming back to it, when its own remembered view returns.
   const historyFirstRun = useRef(true);
   useEffect(() => {
     if (historyFirstRun.current) { historyFirstRun.current = false; return; }
     const view = cameBack ? readSavedHistoryView(id) : null;
     setScopeIds(view?.scope || [id]);
-    if (view) setFilters(view.filters);
+    if (view) {
+      setFilters(view.filters);
+      setSort(view.sort);
+    }
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    try {
-      sessionStorage.setItem(HISTORY_VIEW_PREFIX + id, JSON.stringify({ filters, scope: scopeIds }));
-    } catch { /* best-effort */ }
-  }, [id, filters, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    writeStored(HISTORY_VIEW_PREFIX + id, JSON.stringify({ filters, sort, scope: scopeIds }), 'session');
+  }, [id, filters, sort, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Monotonic fetch token — only the most-recent fetch commits its result, so an
   // out-of-order response from a superseded scope/filter can't overwrite newer data.
@@ -168,7 +199,7 @@ function CellarHistory() {
   // stale-scope response produced by the id→scope-reset.
   useEffect(() => {
     fetchHistory();
-  }, [id, filterKey, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, filterKey, sort, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const requestHistory = (query, params) => (query.multi
     ? getMultiCellarHistory(apiFetch, params.toString())
@@ -190,7 +221,8 @@ function CellarHistory() {
       const asked = [...filterParams.keys()].length > 0;
       const multi = !(scopeIds.length === 1 && scopeIds[0] === id);
       if (multi) filterParams.append('cellars', scopeIds.join(','));
-      const query = { multi, cellarId: id, filters: filterParams.toString() };
+      if (sort !== DEFAULT_HISTORY_SORT) filterParams.append('sort', sort);
+      const query = { multi, cellarId: id, sort, filters: filterParams.toString() };
       const params = new URLSearchParams(query.filters);
       params.append('limit', String(PAGE_SIZE));
       const res = await requestHistory(query, params);
@@ -236,8 +268,19 @@ function CellarHistory() {
       const params = new URLSearchParams(query.filters);
       params.append('limit', String(PAGE_SIZE));
       params.append('reason', reason);
-      const cursor = sections[reason]?.cursor;
-      if (cursor) params.append('before', cursor);
+      if (query.sort === DEFAULT_HISTORY_SORT) {
+        const cursor = sections[reason]?.cursor;
+        if (cursor) params.append('before', cursor);
+      } else {
+        // Another order continues after the last of the section's bottles
+        // still in the history (its last few, last first: one may have been
+        // moved back elsewhere meanwhile), else after as many as it shows.
+        const shown = bottles.filter(b => reasonOf(b) === reason);
+        if (shown.length > 0) {
+          params.append('after', shown.slice(-AFTER_IDS).reverse().map(b => b._id).join(','));
+          params.append('skip', String(shown.length));
+        }
+      }
       const res = await requestHistory(query, params);
       const data = await res.json();
       // Dropped if a new list was asked for meanwhile, or is already on screen.
@@ -355,8 +398,9 @@ function CellarHistory() {
             className="btn btn-small btn-secondary"
             style={{ marginLeft: '0.75rem' }}
             onClick={() => setError(null)}
+            aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -369,7 +413,7 @@ function CellarHistory() {
             onClick={() => setNotice(null)}
             aria-label={t('common.close', 'Close')}
           >
-            ✕
+            <Icon icon={X} size="sm" />
           </button>
         </div>
       )}
@@ -395,7 +439,7 @@ function CellarHistory() {
             const count = countOf(key);
             return (
               <div key={key} className={`history-summary-pill ${cfg.className} ${count === 0 ? 'empty' : ''}`}>
-                <span>{cfg.icon}</span>
+                <Icon icon={cfg.icon} />
                 <span className="pill-count">{count}</span>
                 <span>{t(REASON_LABEL_KEYS[key])}</span>
               </div>
@@ -417,13 +461,21 @@ function CellarHistory() {
           onClick={() => setShowFilterModal(true)}
           aria-label={t('cellarDetail.toggleFilters')}
         >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M2 4h16M5 10h10M8 16h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-          </svg>
+          <Icon icon={ListFilter} size={20} />
           {activeChips.length > 0 && (
             <span className="filter-badge">{activeChips.length}</span>
           )}
         </button>
+        <select
+          value={sort}
+          onChange={e => setSort(e.target.value)}
+          className="filter-select sort-select"
+          aria-label={t('cellarDetail.sortBottlesAria')}
+        >
+          {HISTORY_SORTS.map(value => (
+            <option key={value} value={value}>{t(HISTORY_SORT_LABELS[value])}</option>
+          ))}
+        </select>
         {allCellars.length > 1 && (
           <CellarScopePicker
             cellars={allCellars}
@@ -485,7 +537,7 @@ function CellarHistory() {
           return (
             <section key={key} className={`history-section ${cfg.className}`}>
               <div className="history-section-header">
-                <span className="history-section-icon">{cfg.icon}</span>
+                <Icon icon={cfg.icon} size="lg" />
                 <h2>{t(REASON_LABEL_KEYS[key])} <span className="section-count">({countOf(key)})</span></h2>
               </div>
               {items.length > 0 && (
@@ -647,7 +699,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
             </span>
           )}
         </div>
-        <svg className="history-bottle-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        <Icon icon={ChevronRight} className="history-bottle-chevron" />
       </div>
 
       {/* Consumption details */}
@@ -688,7 +740,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
               title={t('bottleDetail.addAgainHint', 'Bought it again? Add new bottles of this wine and vintage to the cellar.')}
               aria-label={t('bottleDetail.addAgain', 'Add again')}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <Icon icon={Plus} />
               <span className="history-card-btn-label">{t('bottleDetail.addAgain', 'Add again')}</span>
             </button>
           )}
@@ -701,9 +753,9 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
               title={wishState === 'added' ? t('history.onWishlist') : t('history.addToWishlist')}
             >
               {wishState === 'added' ? (
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                <Icon icon={Check} />
               ) : (
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                <Icon icon={Heart} />
               )}
               <span className="history-add-wishlist-label">{wishLabel}</span>
             </button>
@@ -715,9 +767,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
       {canRestore && (
         <div className="history-restore-row">
           <button type="button" className="history-card-btn" onClick={handleRestore} disabled={restoreBusy}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/>
-            </svg>
+            <Icon icon={RotateCcw} />
             {restoreBusy ? t('bottleDetail.restoring', 'Moving back…') : t('bottleDetail.restore', 'Move back to cellar')}
           </button>
           <span className="history-restore-hint">{t('bottleDetail.restoreHint', 'Removed by mistake? Put it back as active (within 2 days).')}</span>

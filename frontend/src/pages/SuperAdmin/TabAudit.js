@@ -3,6 +3,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { adminGetAudit } from '../../api/admin';
 import { fmtDate, actionClass, RoleBadge } from './helpers';
 import { formatNumber } from '../../utils/appLocale';
+import SecurityEventsPanel from './SecurityEventsPanel';
+import TripwiresPanel from './TripwiresPanel';
+import Icon from '../../components/Icon';
+import { ShieldAlert, TriangleAlert } from 'lucide-react';
 
 const PAGE_SIZE = 100;
 
@@ -90,6 +94,9 @@ export default function TabAudit() {
 
   return (
     <>
+      <SecurityEventsPanel apiFetch={apiFetch} />
+      <TripwiresPanel apiFetch={apiFetch} />
+
       <form className="sa-filter-row" onSubmit={handleSearch}>
         <button
           type="button"
@@ -97,7 +104,7 @@ export default function TabAudit() {
           onClick={toggleSecurity}
           title="Show only failed logins, account lockouts and rate-limit hits"
         >
-          {securityOnly ? '🛡 Security only: ON' : '🛡 Security events only'}
+          <Icon icon={ShieldAlert} size="sm" /> {securityOnly ? 'Security only: ON' : 'Security events only'}
         </button>
         <select
           className="sa-input"
@@ -164,7 +171,7 @@ export default function TabAudit() {
                     <tr key={log._id} style={isSecurity ? { background: 'rgba(192,57,43,0.10)' } : undefined}>
                       <td className="mono">{fmtDate(log.timestamp)}</td>
                       <td className={`mono ${actionClass(log.action)}`} style={isSecurity ? { color: 'var(--sa-danger, #c0392b)', fontWeight: 600 } : undefined}>
-                        {isSecurity && '⚠ '}{log.action}
+                        {isSecurity && <><Icon icon={TriangleAlert} size="sm" />{' '}</>}{log.action}
                       </td>
                       <td className="mono">
                         {log.actor?.userId?.username || log.actor?.userId?.email || (log.about?.username ? (

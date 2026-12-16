@@ -14,6 +14,9 @@ function escapeHtml(str) {
 
 const FROM = DEFAULT_FROM;
 
+// The SuperAdmin page, at the route the frontend's App.js gives it.
+const superAdminUrl = () => `${siteBaseUrl()}/superadmin`;
+
 /**
  * Reply-To for the emails that promise a person reads the answer (support
  * answers, the supporter thank-you). SUPPORT_REPLY_TO when the install sets
@@ -565,8 +568,7 @@ async function sendAccountLockoutAlert(toEmail, username) {
 async function sendSecurityAlertEmail(toEmail, trigger) {
   if (!EMAIL_VERIFICATION_ENABLED) return;
 
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-  const auditUrl = `${frontendUrl}/super-admin`;
+  const auditUrl = superAdminUrl();
   const windowMin = Math.round((trigger.windowMs || 0) / 60000);
 
   let subject, summary;
@@ -1093,8 +1095,7 @@ async function sendApiDeprecationEmail(toEmail, recipientName, notice) {
 async function sendAiCapAlertEmail(toEmail, alert) {
   if (!EMAIL_VERIFICATION_ENABLED) return;
 
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-  const adminUrl = `${frontendUrl}/super-admin`;
+  const adminUrl = superAdminUrl();
   const { pct, count, cap } = alert;
   const hours = Math.floor((alert.resetsInSeconds || 0) / 3600);
   const minutes = Math.floor(((alert.resetsInSeconds || 0) % 3600) / 60);
@@ -1171,7 +1172,7 @@ async function sendAiCapAlertEmail(toEmail, alert) {
 async function sendSmtpPassExpiryEmail(toEmail, { expires, daysLeft, server }) {
   if (!EMAIL_VERIFICATION_ENABLED) return;
 
-  const adminUrl = `${siteBaseUrl()}/super-admin`;
+  const adminUrl = superAdminUrl();
   let subject;
   if (daysLeft < 0) subject = `Cellarion email: the SMTP password expired on ${expires}`;
   else if (daysLeft === 0) subject = `Cellarion email: the SMTP password expires today (${expires})`;
@@ -1216,6 +1217,139 @@ async function sendSmtpPassExpiryEmail(toEmail, { expires, daysLeft, server }) {
                     border-radius:4px;text-decoration:none;font-weight:600;
                     display:inline-block;">
             Open SuperAdmin
+          </a>
+        </p>
+        <hr style="border:none;border-top:1px solid #ddd;margin:2rem 0;" />
+        <p style="color:#9A9484;font-size:0.85em;">${escapeHtml(footer)}</p>
+      </div>
+    `,
+  });
+}
+
+/**
+ * Tell the site contact address that a support ticket needs an answer
+ * (services/supportTicketNotice): a new ticket, or a follow-up from its
+ * author. `subject` is given only for a ticket the install's own staff wrote;
+ * a member's ticket is named by its category and read in the app. The ticket's
+ * message text is never part of the email.
+ *
+ * notice: { kind: 'created' | 'replied', category, subject? }
+ */
+async function sendSupportTicketNoticeEmail(toEmail, notice) {
+  if (!EMAIL_VERIFICATION_ENABLED) return;
+
+  const queueUrl = `${siteBaseUrl()}/admin/support`;
+  const category = String(notice.category || 'other');
+  const replied = notice.kind === 'replied';
+  // One line: the ticket subject becomes part of a mail header.
+  const topic = String(notice.subject || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+
+  let subject, summary;
+  if (topic) {
+    subject = replied ? `Cellarion support: reply on "${topic}"` : `Cellarion support: ${topic}`;
+    summary = replied
+      ? `The ticket "${topic}" (${category}) has a new reply from its author and is open again.`
+      : `A new support ticket: "${topic}" (${category}).`;
+  } else {
+    subject = replied ? `Cellarion support: reply on a ticket (${category})` : `Cellarion support: new ticket (${category})`;
+    summary = replied
+      ? `The author of a support ticket (${category}) replied, and the ticket is open again.`
+      : `A new support ticket arrived (${category}).`;
+  }
+  const where = 'What it says is in the ticket queue, not in this email.';
+  const footer = "Sent for each new support ticket and each reply from a ticket's author. Turn it off in SuperAdmin → Settings → Support ticket emails.";
+
+  await deliver({
+    from: FROM,
+    to: [toEmail],
+    subject,
+    text: [
+      summary,
+      '',
+      where,
+      '',
+      `Ticket queue: ${queueUrl}`,
+      '',
+      footer,
+    ].join('\n'),
+    html: `
+      <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#2a2a2a;">
+        <p><strong>${escapeHtml(summary)}</strong></p>
+        <p>${escapeHtml(where)}</p>
+        <p style="margin:2rem 0;">
+          <a href="${escapeHtml(queueUrl)}"
+             style="background:#7B9E88;color:#0d0d0d;padding:12px 28px;
+                    border-radius:4px;text-decoration:none;font-weight:600;
+                    display:inline-block;">
+            Open the ticket queue
+          </a>
+        </p>
+        <hr style="border:none;border-top:1px solid #ddd;margin:2rem 0;" />
+        <p style="color:#9A9484;font-size:0.85em;">${escapeHtml(footer)}</p>
+      </div>
+    `,
+  });
+}
+
+/**
+ * What the security watch saw (services/securityWatch): admin-only actions
+ * and events on accounts that hold a role, sent to the contact address.
+ * events: [{ at, title, text, count, urgent }], oldest first. The email names
+ * accounts and what happened; the address a request came from is in the audit
+ * log only. An urgent event (a touched tripwire account) leads the subject.
+ */
+async function sendSecurityEventsEmail(toEmail, events) {
+  if (!EMAIL_VERIFICATION_ENABLED) return;
+
+  const auditUrl = superAdminUrl();
+  const SHOWN = 20;
+  // One line each: an account name becomes part of a mail header and of a list.
+  const oneLine = (s) => String(s || '').replace(/[\r\n]+/g, ' ').trim();
+  const when = (at) => `${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  const lines = events.slice(0, SHOWN).map((e) =>
+    `${when(e.at)}: ${oneLine(e.text)}${e.count > 1 ? ` (${e.count} times in a row)` : ''}`);
+  const more = events.length - lines.length;
+  if (more > 0) lines.push(`And ${more} more: see the audit log.`);
+
+  const urgent = events.find((e) => e.urgent);
+  const named = urgent || (events.length === 1 ? events[0] : null);
+  const subject = named
+    ? `Cellarion security: ${oneLine(named.title)}${events.length > 1 ? ` (${events.length} events)` : ''}`
+    : `Cellarion security: ${events.length} events to check`;
+  const lead = events.length === 1 ? 'This happened on your Cellarion install:' : 'These happened on your Cellarion install:';
+  const act = [
+    urgent && 'Nobody has a reason to touch a tripwire account. Unless it was you testing it, treat this as someone having read the database, a backup, or the place where its password or token is kept. The audit log shows the address it came from.',
+    events.some((e) => !e.urgent) && 'If it was you, there is nothing to do. If it was not, sign in, look at the audit log, and change the password of the account named.',
+  ].filter(Boolean);
+  const footer = 'Sent when an admin-only action happens, or something happens to an account that holds a role. At most one email every 10 minutes; what happens in between comes in the next one. A touched tripwire account is emailed at once.';
+
+  await deliver({
+    from: FROM,
+    to: [toEmail],
+    subject,
+    text: [
+      lead,
+      '',
+      ...lines,
+      '',
+      ...act.flatMap((line) => [line, '']),
+      `Audit log: ${auditUrl} (Audit Log tab)`,
+      '',
+      footer,
+    ].join('\n'),
+    html: `
+      <div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#2a2a2a;">
+        <p><strong>${escapeHtml(lead)}</strong></p>
+        <ul style="padding-left:1.2em;">
+          ${lines.map((l) => `<li style="margin-bottom:0.5em;">${escapeHtml(l)}</li>`).join('\n          ')}
+        </ul>
+        ${act.map((line) => `<p>${escapeHtml(line)}</p>`).join('\n        ')}
+        <p style="margin:2rem 0;">
+          <a href="${escapeHtml(auditUrl)}"
+             style="background:#7B9E88;color:#0d0d0d;padding:12px 28px;
+                    border-radius:4px;text-decoration:none;font-weight:600;
+                    display:inline-block;">
+            Open the audit log
           </a>
         </p>
         <hr style="border:none;border-top:1px solid #ddd;margin:2rem 0;" />
@@ -1296,4 +1430,4 @@ async function sendInactivityNoticeEmail(toEmail, recipientName, notice) {
   });
 }
 
-module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };
+module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupportTicketNoticeEmail, sendSecurityEventsEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };

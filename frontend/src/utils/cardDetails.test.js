@@ -43,11 +43,32 @@ describe('cardDetails', () => {
     expect(cardDetails([b({ currency: 'EUR' }), b({ currency: 'SEK' })], ['price'], opts)).toEqual([]);
   });
 
+  test('an unrated bottle shows how the bottles of its wine and vintage drunk were rated, marked as such', () => {
+    // 81.3 on the shared 0–100 scale: 4.3★, 91pts.
+    const unrated = (over = {}) => b({ rating: null, drunkRating: { rating: 81.3, count: 2 }, ...over });
+    expect(cardDetails([unrated()], ['rating'], opts)).toEqual([{ field: 'rating', text: '4.3★', drunk: 2 }]);
+    expect(texts(cardDetails([unrated()], ['rating'], { ...opts, ratingScale: '100' }))).toEqual(['94pts']);
+    // The stack's own ratings win over the bottles drunk.
+    expect(cardDetails([unrated(), b({ rating: 3, drunkRating: { rating: 81.3, count: 2 } })], ['rating'], opts))
+      .toEqual([{ field: 'rating', text: '3.0★' }]);
+    // A stored 0 is unrated: the drunk rating shows.
+    expect(cardDetails([unrated({ rating: 0 })], ['rating'], opts)[0].drunk).toBe(2);
+    // Nothing drunk and nothing rated: nothing.
+    expect(cardDetails([b({ rating: null })], ['rating'], opts)).toEqual([]);
+  });
+
   test('the region falls back to the country, and is left out where the card shows it already', () => {
     expect(texts(cardDetails([b({ wineDefinition: { country: { name: 'Italy' } } })], ['region'], opts))).toEqual(['Italy']);
     expect(cardDetails([b()], ['region'], { ...opts, cardShowsRegion: true })).toEqual([]);
     // The grid card shows region names only: a country-only wine still gets its country.
     expect(texts(cardDetails([b({ wineDefinition: { country: { name: 'Italy' } } })], ['region'], { ...opts, cardShowsRegion: true }))).toEqual(['Italy']);
+  });
+
+  test('the region or country shows in the reader\'s language, as stored when it has no name there', () => {
+    const taxonomyNames = { byId: {}, byName: { Piedmont: 'Piemonte', Italy: 'Italia' } };
+    expect(texts(cardDetails([b()], ['region'], { ...opts, taxonomyNames }))).toEqual(['Piemonte']);
+    expect(texts(cardDetails([b({ wineDefinition: { country: { name: 'Italy' } } })], ['region'], { ...opts, cardShowsRegion: true, taxonomyNames }))).toEqual(['Italia']);
+    expect(texts(cardDetails([b({ wineDefinition: { region: { name: 'Langhe' } } })], ['region'], { ...opts, taxonomyNames }))).toEqual(['Langhe']);
   });
 
   test('a range whose ends read the same shows once', () => {

@@ -12,6 +12,10 @@ import { glassesLeft, daysLeft, freshnessStatus, remainingMl } from '../../utils
 import WineImage from '../WineImage';
 import { swatchType, wineTypeLabel } from '../../utils/wineColour';
 import { formatVintage } from '../../utils/vintage';
+import Icon from '../Icon';
+import { Wine } from 'lucide-react';
+import useTaxonomyNames from '../../hooks/useTaxonomyNames';
+import { taxonomyName } from '../../utils/taxonomyName';
 
 // ---- Content for empty slot: pick a bottle to place ----
 /** Group unplaced bottles by wine + vintage so a case shows as one row ×N. */
@@ -27,6 +31,7 @@ function groupBottles(bottles) {
 
 export function EmptySlotContent({ position, place, zone, apiFetch, cellarId, canEdit, onAssign, onAssignMany, freeRun, onDisable, onAddNew, onClose }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const [search, setSearch] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -186,7 +191,7 @@ export function EmptySlotContent({ position, place, zone, apiFetch, cellarId, ca
                 </strong>
                 <span className="slot-bottle-meta">
                   {g.sample.wineDefinition?.producer} &middot; {formatVintage(g.sample.vintage, t)}
-                  {g.sample.wineDefinition?.country?.name ? ` \u00B7 ${g.sample.wineDefinition.country.name}` : ''}
+                  {g.sample.wineDefinition?.country?.name ? ` \u00B7 ${taxonomyName(g.sample.wineDefinition.country, taxonomyNames)}` : ''}
                 </span>
               </div>
               {onAssignMany && g.bottles.length > 1 && Math.min(g.bottles.length, freeRun || 0) > 1 && (
@@ -253,6 +258,7 @@ export function DisabledSlotContent({ position, canEdit, onEnable, onClose }) {
 // and its name. Optional, so a caller without a route keeps plain text.
 export function FilledSlotContent({ position, place, slot, zone, canEdit, bottleLink, onRemoveFromRack, onMove, onConsume, onPour, onClose }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const bottle = slot.bottle;
   const wine = bottle?.wineDefinition;
 
@@ -295,13 +301,13 @@ export function FilledSlotContent({ position, place, slot, zone, canEdit, bottle
           </p>
           {wine?.country?.name && (
             <p className="slot-detail-meta">
-              {wine.country.name}{wine?.region?.name ? `, ${wine.region.name}` : ''}
+              {taxonomyName(wine.country, taxonomyNames)}{wine?.region?.name ? `, ${taxonomyName(wine.region, taxonomyNames)}` : ''}
             </p>
           )}
           {bottle?.notes && <p className="slot-detail-notes">{bottle.notes}</p>}
           {bottle?.openedAt && (
             <p className={`slot-open-info slot-open-info--${freshnessStatus(bottle) || 'ok'}`}>
-              🍷 {t('racks.openInfo', 'Open — ≈ {{glasses}} glasses left · drink within {{days}}d', {
+              <Icon icon={Wine} size="sm" /> {t('racks.openInfo', 'Open — ≈ {{glasses}} glasses left · drink within {{days}}d', {
                 glasses: glassesLeft(bottle),
                 days: Math.max(0, daysLeft(bottle) ?? 0),
               })}

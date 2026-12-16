@@ -7,7 +7,7 @@
     "save": "Speichern",
     "saving": "Speichert…",
     "saved": "Gespeichert",
-    "done": "Fertig",
+    "done": "Erledigt",
     "cancel": "Abbrechen",
     "edit": "Bearbeiten",
     "delete": "Löschen",
@@ -26,11 +26,11 @@
     "search": "Suchen",
     "filter": "Filtern",
     "clear": "Zurücksetzen",
-    "clearSearch": "Suche löschen",
+    "clearSearch": "Suche zurücksetzen",
     "submit": "Absenden",
     "networkError": "Netzwerkfehler",
-    "couldNotLoad": "Das konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
-    "retry": "Erneut versuchen",
+    "couldNotLoad": "Laden fehlgeschlagen. Überprüfe deine Internetverbindung und versuche es erneut.",
+    "retry": "Wiederholen",
     "noRating": "Nicht bewertet",
     "undo": "Rückgängig",
     "previous": "Zurück",
@@ -1935,7 +1935,6 @@
     "goToCellars": "Zu Kellern"
   },
   "room": {
-    "title": "3D-Raumansicht",
     "subtitle": "3D-Keller-Layout",
     "backToRacks": "Regale",
     "editMode": "Bearbeiten",
@@ -2359,7 +2358,8 @@
       "applyGrapesLabel": "Hinzuzufügende Rebsorten",
       "linkSearchLabel": "Weinregister durchsuchen",
       "linkSearchPlaceholder": "Suche nach Name oder Erzeuger…",
-      "selectedId": "Ausgewählte ID:"
+      "selectedId": "Ausgewählte ID:",
+      "backLabel": "Rücketikett"
     },
     "bottleSizes": {
       "normalizeAll": "Alle normalisieren",
@@ -4424,7 +4424,7 @@
     "sold_other": "{{count, number}} verkauft",
     "other_one": "{{count, number}} sonstige",
     "other_other": "{{count, number}} sonstige",
-    "cached": " zwischengespeichert",
+    "cached": "zwischengespeichert",
     "cachedAtTip": "Zwischengespeichert am {{ts}}. Klicke auf Aktualisieren, um neu zu berechnen.",
     "engagementNote": "Aktiv = Flasche hinzugefügt oder konsumiert im Zeitraum.",
     "engagementTooltip": "Ein Nutzer gilt als aktiv, wenn er eine Flasche hinzugefügt oder konsumiert hat. Allein das Anmelden zählt nicht.",
@@ -5831,8 +5831,6 @@
       "whereIShop": "Wo ich einkaufe (und was es mich kostet)",
       "giftedVsDrunk": "Wie Flaschen den Keller verlassen (getrunken, verschenkt, verkauft)"
     },
-    "beta": "Beta",
-    "betaHint": "Das Dashboard ist neu und noch nicht ganz ausgereift. Wenn eine Zahl falsch aussieht oder etwas nicht richtig funktioniert, sag uns bitte über den Support Bescheid — das hilft mehr, als du denkst.",
     "dashboardTitle": "Dashboard",
     "tabs": {
       "boards": "Dashboards",

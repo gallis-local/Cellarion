@@ -11,7 +11,8 @@ const { z } = require('zod');
 const Bottle = require('../../models/Bottle');
 const Cellar = require('../../models/Cellar');
 const Rack = require('../../models/Rack');
-const { WINE_POPULATE, WINE_POPULATE_LIST, CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, ORDERED_STATUS } = require('../../config/constants');
+const { WINE_POPULATE, WINE_POPULATE_LIST, CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, ORDERED_STATUS, HISTORY_SORTS } = require('../../config/constants');
+const { DEFAULT_HISTORY_SORT, loadHistoryOrder, loadBottlesInOrder } = require('../../services/cellarHistory');
 const { registerTool } = require('../registry');
 const { slotLocation, slotPlace } = require('../../utils/rackGeometry');
 const {
@@ -19,6 +20,8 @@ const {
   resolveCellarAccess, resolveBottleAccess,
   wineSummary, bottleSummary, pageParams, hasContent, classificationsOut, wallSpot,
 } = require('../toolUtil');
+const { drunkRatingsFor } = require('../../services/drunkRatings');
+const { fromNormalized } = require('../../utils/ratingUtils');
 const { photosForBottle, photoPresence } = require('../../services/photoState');
 const { servingAdvice, servingSentence } = require('../../utils/servingUtils');
 const { withoutLocalized } = require('../../utils/profileLanguage');
@@ -53,7 +56,9 @@ registerTool({
     '(only/exclude "spoken for" bottles). The query also reads each bottle\'s extra facts: ' +
     'the text and list values (never the field names) of its wine\'s published public data and of the personal data ' +
     'entries shown on the bottle. Paginated and bounded; every item includes its ' +
-    'rating, so filter by rating yourself from the results, and has_photo (own or published photo, or a registry ' +
+    'rating, so filter by rating yourself from the results (an active bottle in a cellar the user owns also carries ' +
+    'drunk_rating when they drank bottles of the same wine and vintage: those ratings averaged, in stars, with how ' +
+    'many — the answer for a bottle with no rating of its own), and has_photo (own or published photo, or a registry ' +
     'image — get_bottle → photos has the detail). wine carries grapes, region, country and sweetness_category ' +
     '(null = the record states none). maturity is the drink ' +
     'window that governs each active bottle — the user\'s own when set (source "own"), else the curated sommelier ' +
@@ -201,7 +206,7 @@ registerTool({
 // lookup degrades to "no flag" with a warning — a photo nicety never fails
 // the search.
 async function withPhotoFlag(userId, docs, warnings) {
-  const rows = await withWineDetail(docs, warnings);
+  const rows = await withWineDetail(userId, docs, warnings);
   let presence = new Map();
   try {
     presence = await photoPresence(userId, docs);
@@ -224,7 +229,10 @@ async function withPhotoFlag(userId, docs, warnings) {
 // else curated) with its verdict, from ONE profile query per page. Active
 // bottles only: a verdict on a drunk bottle means nothing. A failed lookup
 // degrades to rows without `maturity`, never a failed search.
-async function withWineDetail(docs, warnings) {
+// `drunk_rating` (drunkRatingOut) on an active bottle in a cellar the user
+// owns whose wine and vintage they drank and rated — the cellar list's card
+// shows the same; absent otherwise, and a failed lookup only leaves it out.
+async function withWineDetail(userId, docs, warnings) {
   const { buildProfileMap, classifyMaturity, resolveEffectiveWindow } = require('../../utils/maturityUtils');
   const active = docs.filter((d) => !CONSUMED_STATUSES.includes(d.status));
   let profileMap = null;
@@ -238,6 +246,12 @@ async function withWineDetail(docs, warnings) {
     sweetness = await readSweetnessCategories(docs.map((d) => d.wineDefinition?._id).filter(Boolean));
   } catch (err) {
     warnings.push('Sweetness lookup failed for this page — sweetness_category is omitted.');
+  }
+  let drunk = null;
+  try {
+    drunk = await drunkRatingsFor(userId, active);
+  } catch (err) {
+    warnings.push('Drunk-rating lookup failed for this page — drunk_rating is omitted.');
   }
   return docs.map((d) => {
     const row = bottleSummary(d);
@@ -258,15 +272,26 @@ async function withWineDetail(docs, warnings) {
           }
         : null;
     }
+    const drunkRating = drunk?.get(String(d._id));
+    if (drunkRating) row.drunk_rating = drunkRatingOut(drunkRating);
     return row;
   });
+}
+
+// A drunk rating (services/drunkRatings) as the tools give it: the average
+// in stars, on the scale the cellar's analytics speak, and how many drunk
+// bottles it averages.
+function drunkRatingOut({ rating, count }) {
+  return { rating: fromNormalized(rating, '5'), rating_scale: '5', count };
 }
 
 registerTool({
   name: 'get_bottle',
   title: 'Get one bottle',
   description:
-    'Full detail for one bottle: wine (incl. tasting profile when enriched), vintage, price, ratings, personal drink ' +
+    'Full detail for one bottle: wine (incl. tasting profile when enriched), vintage, price, ratings (drunk_rating: ' +
+    'for a bottle still in a cellar the user owns, how they rated the bottles of this wine and vintage they drank, ' +
+    'averaged in stars, with how many), personal drink ' +
     'window, notes, reservation ("spoken for") state, purchase info, open-bottle state, rack placement (position, and shelf / row / col where the rack has them; ' +
     'on a wall rack placement.wall is the box and the spot in it), cellar, ' +
     'consumption info if consumed, and photos — every photo that applies to the bottle with its state (queued, ' +
@@ -345,6 +370,17 @@ async function buildBottleDetail(userId, bottleId) {
       console.warn('[mcp] open-question lookup failed for bottle %s: %s', b._id, err.message);
     }
   }
+  // How the user rated the bottles of this wine and vintage they drank, for a
+  // bottle still in a cellar they own (services/drunkRatings). A failed
+  // lookup reads as none; the dossier never fails over it.
+  let drunkRating = null;
+  if (!CONSUMED_STATUSES.includes(b.status)) {
+    try {
+      drunkRating = (await drunkRatingsFor(userId, [b])).get(String(b._id)) || null;
+    } catch (err) {
+      console.warn('[mcp] drunk-rating lookup failed for bottle %s: %s', b._id, err.message);
+    }
+  }
   // The category the wine record reads as (null when it states none). A
   // failing lookup leaves the two keys out; the dossier never fails over it.
   let sweetness;
@@ -389,6 +425,7 @@ async function buildBottleDetail(userId, bottleId) {
       currency: b.currency || null,
       rating: b.rating ?? null,
       rating_scale: b.rating != null ? b.ratingScale : null,
+      drunk_rating: drunkRating ? drunkRatingOut(drunkRating) : null,
       drink_from: b.drinkFrom ?? null,
       drink_to: b.drinkTo ?? null,
       peak_from: b.peakFrom ?? null,
@@ -437,12 +474,17 @@ registerTool({
   description:
     'The consumption log of the cellars the user owns: consumed / gifted / sold bottles, newest first, with dates, ' +
     'reasons, ratings and notes. Pass cellar_id for one specific cellar (including shared ones — that shows every ' +
-    'member\'s consumption there). Call for "what did I drink…", tasting recaps, or to find a bottle_id to restore.',
+    'member\'s consumption there). sort picks another order, the same ones as the History page. ' +
+    'Call for "what did I drink…", tasting recaps, or to find a bottle_id to restore.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
     cellar_id: objectId.optional(),
     year: z.number().int().min(1900).max(2100).optional().describe('Calendar year the bottle was consumed'),
+    sort: z.enum(HISTORY_SORTS).default(DEFAULT_HISTORY_SORT).describe(
+      'Order: -consumedAt newest gone first (default), consumedAt oldest first, name / producer / vintage / price ' +
+      '(a leading "-" is descending), -quantity the wines with the most identical bottles first, counted per ' +
+      'reason (drunk, gifted, sold, other; quantity: fewest first), maturity by drink window today, drink-soon first'),
     limit: z.number().int().min(1).max(50).default(20),
     offset: z.number().int().min(0).default(0),
   },
@@ -466,11 +508,21 @@ registerTool({
       // filter there; only non-UTC self-hosts see a boundary-hour difference.
       filter.consumedAt = { $gte: new Date(Date.UTC(args.year, 0, 1)), $lt: new Date(Date.UTC(args.year + 1, 0, 1)) };
     }
-    const [total, docs] = await Promise.all([
-      Bottle.countDocuments(filter),
-      Bottle.find(filter).populate(WINE_POPULATE_LIST)
-        .sort({ consumedAt: -1 }).skip(offset).limit(limit).lean(),
-    ]);
+    let total;
+    let docs;
+    if (args.sort && args.sort !== DEFAULT_HISTORY_SORT) {
+      // Another order is the History page's (services/cellarHistory): the
+      // whole log in that order, then the page in full.
+      const ordered = await loadHistoryOrder(filter, args.sort);
+      total = ordered.length;
+      docs = await loadBottlesInOrder(ordered.slice(offset, offset + limit).map((b) => b._id), WINE_POPULATE_LIST);
+    } else {
+      [total, docs] = await Promise.all([
+        Bottle.countDocuments(filter),
+        Bottle.find(filter).populate(WINE_POPULATE_LIST)
+          .sort({ consumedAt: -1 }).skip(offset).limit(limit).lean(),
+      ]);
+    }
     const items = docs.map((b) => ({
       ...bottleSummary(b),
       consumed_at: b.consumedAt,

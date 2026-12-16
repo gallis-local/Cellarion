@@ -12,13 +12,23 @@
  *   region        - Region name
  *   appellation   - Appellation / sub-region
  *   type          - red | white | rosé | sparkling | dessert | fortified
+ *   colour        - red | white | rosé: the colour of a sparkling, dessert or
+ *                   fortified wine (a sparkling rosé)
+ *   category      - 'other' for a drink that is not wine (read as nonWineHint)
  *   price         - Purchase price (number)
  *   currency      - ISO 4217 currency code
  *   bottleSize    - e.g. '750ml', '1.5L'
  *   quantity      - Number of bottles (expanded into individual items)
  *   purchaseDate  - ISO date string
  *   purchaseLocation - Where purchased
+ *   purchaseUrl   - Link to the shop's page (http or https)
+ *   barcode       - Retail barcode (EAN-13, EAN-8 or UPC-A)
+ *   openedAt      - When an open bottle was opened (JSON also carries
+ *                   preservationMethod and pours)
  *   notes         - Tasting notes / comments
+ *   occasion      - What the bottle is kept for
+ *   reservedFor   - Who the bottle is set aside for
+ *   reservedUntil - Calendar year the reservation runs to
  *   rating        - Numeric rating
  *   ratingScale   - '5' | '20' | '100'
  *   location      - Physical location in cellar
@@ -287,6 +297,7 @@ function mapCellarionRow(row) {
     region: str('region'),
     appellation: str('appellation'),
     type: mapWineType(str('type')),
+    colour: str('colour').toLowerCase() || undefined,
     // The export writes category 'other' for a drink that is not wine: it
     // re-imports as Other, never as an untyped wine.
     nonWineHint: str('category').toLowerCase() === 'other' || undefined,
@@ -296,8 +307,12 @@ function mapCellarionRow(row) {
     purchaseDate: str('purchaseDate'),
     purchaseLocation: str('purchaseLocation'),
     purchaseUrl: str('purchaseUrl') || undefined,
+    barcode: str('barcode') || undefined,
     location: str('location'),
     notes: str('notes'),
+    occasion: str('occasion') || undefined,
+    reservedFor: str('reservedFor') || undefined,
+    reservedUntil: int('reservedUntil'),
     rating: num('rating'),
     ratingScale: str('ratingScale') || undefined,
     rackName: str('rackName') || undefined,
@@ -351,6 +366,10 @@ export function parseJSON(text) {
     if (!row.wineName && !row.producer) continue;
 
     const item = { ...row };
+
+    // A drink that is not wine (category 'other') re-imports as Other, as on
+    // the CSV path (mapCellarionRow).
+    if (String(item.category || '').trim().toLowerCase() === 'other') item.nonWineHint = true;
 
     // Normalise dates
     if (item.purchaseDate) item.purchaseDate = tryParseDate(item.purchaseDate);

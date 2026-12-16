@@ -14,7 +14,9 @@ jest.mock('../models/WineRequest', () => jest.fn().mockImplementation(function (
   this._id = 'wr1';
   this.save = jest.fn().mockResolvedValue(undefined);
 }));
+jest.mock('./supportTicketNotice', () => ({ notifyContactOfTicket: jest.fn() }));
 
+const { notifyContactOfTicket } = require('./supportTicketNotice');
 const User = require('../models/User');
 const Cellar = require('../models/Cellar');
 const SupportTicket = require('../models/SupportTicket');
@@ -62,6 +64,8 @@ describe('buildPreferencesUpdate', () => {
     expect((await buildPreferencesUpdate(UID, { ratingScale: '7' })).error.status).toBe(400);
     expect((await buildPreferencesUpdate(UID, { rackNavigation: 'room' })).update).toEqual({ 'preferences.rackNavigation': 'room' });
     expect((await buildPreferencesUpdate(UID, { rackNavigation: 'nope' })).error.status).toBe(400);
+    expect((await buildPreferencesUpdate(UID, { cardImage: 'label' })).update).toEqual({ 'preferences.cardImage': 'label' });
+    expect((await buildPreferencesUpdate(UID, { cardImage: 'photo' })).error.status).toBe(400);
     expect((await buildPreferencesUpdate(UID, { restockScope: 'cellar' })).update).toEqual({ 'preferences.restockScope': 'cellar' });
     expect((await buildPreferencesUpdate(UID, { restockScope: 'some' })).error.status).toBe(400);
     // The cellar page's sort select, remembered on the account.
@@ -224,6 +228,17 @@ describe('createSupportTicket', () => {
     expect((await createSupportTicket(UID, { category: 'bug', subject: 'x'.repeat(201), message: 'm' })).error.status).toBe(400);
     expect((await createSupportTicket(UID, { category: 'bug', subject: 's', message: 'm'.repeat(5001) })).error.status).toBe(400);
     expect(SupportTicket.create).not.toHaveBeenCalled();
+    expect(notifyContactOfTicket).not.toHaveBeenCalled();
+  });
+
+  test('the contact address is told of the ticket that was stored', async () => {
+    const stored = { _id: 't9', category: 'bug', status: 'open' };
+    SupportTicket.create.mockResolvedValue(stored);
+
+    await createSupportTicket(UID, { category: 'bug', subject: 's', message: 'm' });
+
+    expect(notifyContactOfTicket).toHaveBeenCalledTimes(1);
+    expect(notifyContactOfTicket).toHaveBeenCalledWith(stored, 'created');
   });
 
   test('creates with HTML stripped from subject and message', async () => {
@@ -372,6 +387,19 @@ describe('replyToTicket', () => {
     expect(ticket.replies[0]).toMatchObject({ author: 'user', by: UID, message: 'Still broken on Firefox' });
     expect(ticket.status).toBe('open');
     expect(ticket.save).toHaveBeenCalled();
+  });
+
+  test('the contact address is told of a reply that was saved, and of none that was refused', async () => {
+    SupportTicket.findOne.mockResolvedValue(openTicket({ status: 'closed' }));
+    await replyToTicket(UID, TID, 'hi');
+    expect(notifyContactOfTicket).not.toHaveBeenCalled();
+
+    const ticket = openTicket();
+    SupportTicket.findOne.mockResolvedValue(ticket);
+    await replyToTicket(UID, TID, 'Still broken');
+
+    expect(notifyContactOfTicket).toHaveBeenCalledTimes(1);
+    expect(notifyContactOfTicket).toHaveBeenCalledWith(ticket, 'replied');
   });
 });
 

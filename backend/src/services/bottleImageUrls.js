@@ -4,19 +4,22 @@
 // the on-order list, GET /api/bottles, the offline snapshot and the
 // integration inventory, so a card shows the same picture wherever the bottle
 // is listed.
+// Each picture comes with its label crop where one exists (imageLabels), for
+// the label view of the cards.
 
 const Bottle = require('../models/Bottle');
 const BottleImage = require('../models/BottleImage');
 const { photoVintage, vintageKey } = require('../utils/imageVintage');
 const { findVintageOfficials } = require('./vintageImages');
+const { logger } = require('./audit');
 
 /**
  * Attach the per-bottle image fields a card reads: the viewer's chosen
  * default image, their own photos (also the not-yet-approved ones), the
  * vintage's official photo with its credit, and their photo of another
- * vintage as the last resort. `bottles` are lean; returns a new array with
- * pendingImageUrl, defaultImageUrl, vintageImageUrl, vintageImageCredit and
- * otherVintageImageUrl on each. Callers: the list routes in routes/cellars.js
+ * vintage (else of the back label) as the last resort. `bottles` are lean; returns a new array with
+ * pendingImageUrl, defaultImageUrl, vintageImageUrl, vintageImageCredit,
+ * otherVintageImageUrl and imageLabels on each. Callers: the list routes in routes/cellars.js
  * and routes/bottles.js, routes/offline.js and routes/inventory.js.
  */
 async function attachBottleImageUrls(bottles, userId) {
@@ -54,7 +57,7 @@ async function attachBottleImageUrls(bottles, userId) {
       }
     } catch (err) {
       // A photo nicety must never take the cellar list down.
-      console.error('Sibling photo lookup failed:', err.message);
+      logger.warn({ err }, 'Sibling photo lookup failed');
     }
   }
   const imageBottleIds = Object.keys(wineOfBottle).length ? Object.keys(wineOfBottle) : bottleIds.map(String);
@@ -97,12 +100,21 @@ async function attachBottleImageUrls(bottles, userId) {
   //      photo of the wine is never blank
   // 2–3 go out as pendingImageUrl. A photo of the 2015 label never stands in
   // for the 2016 bottles while the wine has an image.
+  // A photo of the back label (side 'back') is kept for its details, never
+  // picked for 2–3 or ahead of a front photo in 6: it is the card's picture
+  // only when the wine has no other picture at all.
   const pendingByBottle = {};
   const pendingByWineVintage = {};
   const pendingByWine = {};
+  const backByWine = {};
   for (const img of pendingImages) {
     const url = img.processedUrl || img.originalUrl;
     if (!url) continue;
+    if (img.side === 'back') {
+      const backWine = (img.wineDefinition && img.wineDefinition.toString()) || (img.bottle && wineOfBottle[img.bottle.toString()]) || null;
+      if (backWine && !backByWine[backWine]) backByWine[backWine] = url;
+      continue;
+    }
     if (img.bottle && !pendingByBottle[img.bottle.toString()]) {
       pendingByBottle[img.bottle.toString()] = url;
     }
@@ -127,7 +139,7 @@ async function attachBottleImageUrls(bottles, userId) {
     officials = await findVintageOfficials(wineIds, vintagesWanted);
   } catch (err) {
     // A photo nicety must never take the cellar list down.
-    console.error('Vintage photo lookup failed:', err.message);
+    logger.warn({ err }, 'Vintage photo lookup failed');
   }
 
   const defaultImageIds = bottles.filter(b => b.defaultImage).map(b => b.defaultImage);
@@ -139,7 +151,7 @@ async function attachBottleImageUrls(bottles, userId) {
     defaultImageMap[img._id.toString()] = img.processedUrl || img.originalUrl;
   }
 
-  return bottles.map(b => {
+  const withUrls = bottles.map(b => {
     const wineId = wineIdOf(b);
     const vintage = photoVintage(b.vintage);
     const vkey = wineId && vintage ? vintageKey(wineId.toString(), vintage) : null;
@@ -151,8 +163,45 @@ async function attachBottleImageUrls(bottles, userId) {
       defaultImageUrl: b.defaultImage ? (defaultImageMap[b.defaultImage.toString()] || null) : null,
       vintageImageUrl: official ? official.url : null,
       vintageImageCredit: official ? official.credit : null,
-      otherVintageImageUrl: !own && wineId ? (pendingByWine[wineId.toString()] || null) : null,
+      otherVintageImageUrl: !own && wineId ? (pendingByWine[wineId.toString()] || backByWine[wineId.toString()] || null) : null,
     };
+  });
+  return attachImageLabels(withUrls);
+}
+
+// Every picture a card may show: the four fields above and the wine's
+// registry image.
+const pictureUrlsOf = (b) => [
+  b.defaultImageUrl, b.pendingImageUrl, b.vintageImageUrl, b.otherVintageImageUrl,
+  b.wineDefinition && typeof b.wineDefinition === 'object' ? b.wineDefinition.image : null,
+].filter((u) => typeof u === 'string' && u.startsWith('/api/uploads/'));
+
+/**
+ * Add `imageLabels` to each bottle: { [pictureUrl]: labelCropUrl } for the
+ * pictures its card may show that have a label crop (BottleImage.label,
+ * services/labelCrop). The card's label view looks up the picture it chose; a
+ * picture without an entry is shown whole. One query for the page; the crop
+ * is cut from a picture the viewer already receives, so it shows nothing new.
+ */
+async function attachImageLabels(bottles) {
+  const urls = [...new Set(bottles.flatMap(pictureUrlsOf))];
+  let labelOf = new Map();
+  if (urls.length) {
+    try {
+      const rows = await BottleImage.find({ processedUrl: { $in: urls }, 'label.url': { $type: 'string' } })
+        .select('processedUrl label.url').lean();
+      labelOf = new Map(rows.filter((r) => r.label && r.label.url).map((r) => [r.processedUrl, r.label.url]));
+    } catch (err) {
+      // A photo nicety must never take the cellar list down.
+      logger.warn({ err }, 'Label crop lookup failed');
+    }
+  }
+  return bottles.map((b) => {
+    const imageLabels = {};
+    for (const url of pictureUrlsOf(b)) {
+      if (labelOf.has(url)) imageLabels[url] = labelOf.get(url);
+    }
+    return { ...b, imageLabels };
   });
 }
 

@@ -6,6 +6,9 @@ import Modal from './Modal';
 import { getCellarClimate, updateCellarClimateConfig } from '../api/climate';
 import { formatTemperature, temperatureUnitOf } from '../utils/temperature';
 import './ClimateCard.css';
+import { DOT } from '../utils/dot';
+import Icon from './Icon';
+import { Droplet, Thermometer } from 'lucide-react';
 
 // Chart modal pulls in recharts — load it only when opened.
 const ClimateHistoryModal = lazy(() => import('./ClimateHistoryModal'));
@@ -113,7 +116,7 @@ function ClimateCard({ cellarId }) {
             ) : (
               <span className="climate-badge climate-badge--offline">
                 {t('climate.offline')}
-                {dev.lastSeenAt && ` · ${t('climate.lastSeen', { time: agoLabel(dev.lastSeenAt) })}`}
+                {dev.lastSeenAt && `${DOT}${t('climate.lastSeen', { time: agoLabel(dev.lastSeenAt) })}`}
               </span>
             )}
           </div>
@@ -124,7 +127,7 @@ function ClimateCard({ cellarId }) {
                 className={`climate-chip${inRange(ch) ? '' : ' climate-chip--alert'}${dev.online ? '' : ' climate-chip--stale'}`}
                 title={`${ch.label || ch.key} · ${t(`climate.${ch.type}`)}`}
               >
-                <span className="climate-chip-icon" aria-hidden="true">{ch.type === 'temperature' ? '🌡️' : '💧'}</span>
+                <span className="climate-chip-icon" aria-hidden="true"><Icon icon={ch.type === 'temperature' ? Thermometer : Droplet} size="sm" /></span>
                 <span className="climate-chip-value">{fmtValue(ch)}</span>
                 <span className="climate-chip-label">{ch.label || ch.key}</span>
               </div>

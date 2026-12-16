@@ -176,6 +176,12 @@
       "cellar_not_found": "This cellar is no longer there, or it is not shared with you.",
       "import_already_started": "This import was already sent and may still be running. Open the cellar in a few minutes to see which bottles arrived before you import the file again.",
       "import_already_done": "This import has already been added to the cellar. Open the cellar to see the bottles.",
+      "image_not_found": "This photo is no longer there.",
+      "photo_not_ready": "This photo is still being processed. Try again in a minute.",
+      "photo_changed": "This photo changed in the meantime. Reload the page and try again.",
+      "label_crop_not_yours": "Only the person who took this photo can change its label close-up. Report the photo if the close-up is wrong.",
+      "label_crop_registry_photo": "This photo is the wine's picture for everyone, so its label close-up can't be changed here. Report the photo and a curator will fix it.",
+      "label_crop_failed": "The label close-up could not be cut from this photo. Try again, or report the photo.",
       "rack_not_found": "This rack is no longer there.",
       "lights_rack_not_supported": "Lights cannot be set up for this kind of rack yet. They work with grid racks and with shelves that hold one bottle in each place.",
       "lights_map_edit_denied": "Only an owner or an editor of this cellar can set up its lights.",
@@ -453,6 +459,10 @@
     "rackNavAuto": "Auto (desktop: 3D room, mobile: rack)",
     "rackNavRoom": "Always 3D room",
     "rackNavRack": "Always flat rack",
+    "cardImage": "Bottle pictures",
+    "cardImageHint": "Cards and lists can show the label cut from each photo instead of the whole bottle, so wines are easier to tell apart. Where no label was found, the whole bottle is shown.",
+    "cardImageBottle": "Whole bottle",
+    "cardImageLabel": "Label close-up",
     "restockScope": "Restock Alert Scope",
     "restockScopeHint": "When checking if you have similar wines after consuming a bottle, should we check all your cellars or only the one the bottle came from?",
     "restockScopeAll": "All cellars (default)",
@@ -1132,6 +1142,8 @@
     "ratingFrom": "From",
     "ratingTo": "To",
     "ratingRangeHint": "Leave a field empty for no bound",
+    "drunkRatings": "Count the bottles I drank",
+    "drunkRatingsHint": "A bottle you have not rated counts with how you rated the bottles of the same wine and vintage you drank. The rating sort uses it too.",
     "ratingChipMin": "{{value}} and up",
     "ratingChipMax": "Up to {{value}}",
     "ratingChipRange": "{{min}} to {{max}}",
@@ -1150,6 +1162,8 @@
       "purchased": "Purchase date"
     },
     "cardPurchased": "Bought {{date}}",
+    "cardDrunkRating_one": "{{rating}} from {{count}} drunk",
+    "cardDrunkRating_other": "{{rating}} from {{count}} drunk",
     "addFirstBottle": "Add Your First Bottle",
     "loadMore": "Load more bottles",
     "myCellarColor": "My Cellar Color",
@@ -1221,6 +1235,8 @@
     "priceLabel": "Price",
     "bottleSize": "Bottle Size",
     "ratingLabel": "Rating (1-5)",
+    "ratingFromDrunk_one": "Leave it empty to show {{rating}}, your rating of the bottle of this vintage you drank.",
+    "ratingFromDrunk_other": "Leave it empty to show {{rating}}, your average for the {{count}} bottles of this vintage you drank.",
     "purchaseDate": "Purchase Date",
     "purchaseLocation": "Purchase Location",
     "purchaseLocationPlaceholder": "Store or location",
@@ -1406,6 +1422,7 @@
     "sommMaturity": "Aging & Maturity",
     "notWineAction": "Not a wine? Move it to Other",
     "notWineApplied": "Moved to Other. It stays in your cellar and is no longer in the shared wine registry.",
+    "notWineAppliedDraft": "Moved to Other. It stays in your cellar and never enters the shared wine registry.",
     "notWineFiled": "Several members hold this one, so a curator will look at it.",
     "notWinePending": "A curator is already looking at this one.",
     "notWineError": "That did not work. Please try again later.",
@@ -1935,7 +1952,6 @@
     "goToCellars": "Go to Cellars"
   },
   "room": {
-    "title": "Room View",
     "subtitle": "3D cellar layout",
     "backToRacks": "Racks",
     "editMode": "Edit",
@@ -3082,7 +3098,7 @@
     },
     "prices": {
       "title": "Price Queue",
-      "subtitle": "Update market prices for vintages with no history or a price older than 3 months.",
+      "subtitle": "Update market prices for vintages with no history or a price older than a year.",
       "loadingQueue": "Loading queue…",
       "allUpToDate": "All prices are up to date. Great work!",
       "needsUpdate_one": "{{count}} wine needs a price update",
@@ -4721,6 +4737,7 @@
     "ratingGood": "Good",
     "ratingAverage": "Average",
     "ratingLow": "Low",
+    "ratingFromDrunk": "Paler: from the bottles you drank",
     "ratingNone": "Not rated",
     "dragHintMove": "Tip: drag a bottle to an empty slot to move it, onto another bottle to swap them — or tap the bottle and choose Move."
   },
@@ -6357,6 +6374,26 @@
     "prev": "‹ Previous",
     "next": "Next ›",
     "pageInfo": "{{from}}–{{to}} of {{total}}",
+    "edit": {
+      "start": "Edit",
+      "done": "Done editing",
+      "hint": "Tab moves along the row, Enter moves down, Esc takes back a cell. Changes save on their own.",
+      "noColumns": "Add the Vintage, Price or Currency column to edit it here.",
+      "cellLabel": "{{column}}, row {{row}}",
+      "badPrice": "Type a price, like 249 or 249.50",
+      "badVintage": "Type a year, NV or Unknown",
+      "badCurrency": "Pick a currency",
+      "notAllowed": "You can't change this bottle",
+      "notSaved": "Not saved",
+      "retrying": "Could not reach the server. Your changes are kept and will be saved when it answers.",
+      "waiting_one": "{{count}} change waiting to be saved…",
+      "waiting_other": "{{count}} changes waiting to be saved…",
+      "refused_one": "{{count}} change could not be saved: see the cell marked in red.",
+      "refused_other": "{{count}} changes could not be saved: see the cells marked in red.",
+      "allSaved": "All changes saved.",
+      "dropRefused_one": "{{count}} change could not be saved. Leave edit mode without it?",
+      "dropRefused_other": "{{count}} changes could not be saved. Leave edit mode without them?"
+    },
     "scope": {
       "active": "Active bottles",
       "consumed": "Bottles taken out",
@@ -6413,8 +6450,6 @@
       "whereIShop": "Where I shop (and what it costs me)",
       "giftedVsDrunk": "How bottles leave (drunk, gifted, sold)"
     },
-    "beta": "Beta",
-    "betaHint": "The dashboard is new and still settling in. If a number looks wrong or something misbehaves, please tell us via Support — it helps more than you would think.",
     "dashboardTitle": "Dashboard",
     "tabs": {
       "boards": "Boards",
@@ -6481,6 +6516,7 @@
       "private-info": "Shows something private",
       "not-this-wine": "Not this wine",
       "poor-quality": "Too blurry or dark",
+      "label-crop": "The label close-up shows the wrong part",
       "offensive": "Offensive",
       "other": "Something else"
     }
@@ -6684,6 +6720,11 @@
         "name": "Your year in wine",
         "description": "Your year from your own bottles: what you opened and added, the grape, region and country you drank most, your best bottle and the one you waited longest for. A short run-through you can skip, and a picture to share, with or without what it cost.",
         "where": "At the top of the Statistics page."
+      },
+      "tableEdit": {
+        "name": "Edit prices and vintages in the table",
+        "description": "Fill in prices and fix vintages for many bottles at once, like in a spreadsheet: type, press Enter to go down the column or Tab to go along the row. Changes save on their own.",
+        "where": "On the Dashboard, in the Table tab: the Edit button."
       }
     }
   },
@@ -7142,10 +7183,24 @@
     "pickTitle": "Add to which cellar?",
     "loadError": "Could not load your cellars. Please try again."
   },
+  "labelCrop": {
+    "title": "Label close-up",
+    "lead": "Drag the frame over the front label, or drag its corners to resize it. Cards show this part when you choose label close-ups in Settings.",
+    "photoAlt": "The photo",
+    "frameLabel": "Label frame: arrow keys move it, Shift with the arrow keys resizes it",
+    "frameValue": "{{left}}% from the left and {{top}}% down; {{width}}% of the photo wide and {{height}}% tall",
+    "save": "Save",
+    "whole": "Use the whole bottle",
+    "auto": "Find it automatically",
+    "cancel": "Cancel",
+    "failed": "Could not save the label close-up.",
+    "saved": "Label close-up saved."
+  },
   "imageCarousel": {
     "alt": "Wine bottle",
     "delete": "Delete this photo",
     "report": "Report this photo",
+    "adjustLabel": "Adjust the label close-up",
     "previous": "Previous image",
     "next": "Next image",
     "goTo": "Go to image {{n}}"

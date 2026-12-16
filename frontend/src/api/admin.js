@@ -370,6 +370,24 @@ export const adminImportWines = (apiFetch, body) =>
 export const adminGetSecuritySummary = (apiFetch) =>
   apiFetch('/api/admin/security/summary');
 
+// What the security watch reported in the last 30 days, and whether it is emailed
+export const adminGetSecurityEvents = (apiFetch) =>
+  apiFetch('/api/admin/security/events');
+
+// Tripwire accounts: bait nobody uses; the security watch emails at once when one is touched
+export const adminGetTripwires = (apiFetch) =>
+  apiFetch('/api/admin/security/tripwires');
+
+export const adminAddTripwire = (apiFetch, username) =>
+  apiFetch('/api/admin/security/tripwires', {
+    method: 'POST',
+    headers: J,
+    body: JSON.stringify({ username }),
+  });
+
+export const adminRemoveTripwire = (apiFetch, id) =>
+  apiFetch(`/api/admin/security/tripwires/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
 // ── Announcement banner (SuperAdmin) ──────────────────────────────────────────
 export const superadminGetAnnouncement = (apiFetch) =>
   apiFetch('/api/superadmin/announcement');
@@ -566,6 +584,19 @@ export const adminGetInactiveAccounts = (apiFetch) =>
 
 export const adminSaveInactiveAccounts = (apiFetch, enabled) =>
   apiFetch('/api/admin/settings/inactive-accounts', {
+    method: 'PATCH',
+    headers: J,
+    body: JSON.stringify({ enabled }),
+  });
+
+// The email the contact address gets when a support ticket needs an answer
+// (backend services/supportTicketNotice). GET → { enabled, mailConfigured,
+// contactEmailSet }; PATCH { enabled } → { enabled }.
+export const adminGetTicketEmails = (apiFetch) =>
+  apiFetch('/api/admin/settings/ticket-emails');
+
+export const adminSaveTicketEmails = (apiFetch, enabled) =>
+  apiFetch('/api/admin/settings/ticket-emails', {
     method: 'PATCH',
     headers: J,
     body: JSON.stringify({ enabled }),

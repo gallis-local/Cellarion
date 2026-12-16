@@ -43,6 +43,8 @@ import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPromp
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { formatVintage } from '../utils/vintage';
 import { DOT } from '../utils/dot';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 import './BottleDetail.css';
 import { backLabel as backLabelText } from '../utils/backLabel';
 import { isSafeInternalPath } from '../utils/postLoginRedirect';
@@ -62,6 +64,7 @@ const ImageUpload = lazy(() => import('../components/ImageUpload'));
 
 function BottleDetail() {
   const { t, i18n } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const { id: cellarId, bottleId } = useParams();
   const { apiFetch, user } = useAuth();
   // Early access: the shared top of the vintage and bottle pages.
@@ -258,6 +261,14 @@ function BottleDetail() {
   const takeBottle = (updated) => setBottle((prev) => (updated && typeof updated === 'object'
     ? { ...updated, wineDefinition: keepSweetnessReading(prev?.wineDefinition, updated.wineDefinition) }
     : updated));
+
+  // Moved to Other from the edit form or a drunk bottle's editor: the page
+  // shows the drink as Other at once. Not a reload: that closes an open edit
+  // form, and the move's message with it. A draft also loses its type and
+  // colour on the server (services/wineDraftOps), so its editor opens on Other.
+  const markWineOther = ({ draft = false } = {}) => setBottle((prev) => (prev?.wineDefinition && typeof prev.wineDefinition === 'object'
+    ? { ...prev, wineDefinition: { ...prev.wineDefinition, nonWine: true, ...(draft ? { type: null, colour: null } : {}) } }
+    : prev));
 
   const handleBottleUpdated = (updated, lotOutcome = null) => {
     takeBottle(updated);
@@ -591,7 +602,7 @@ function BottleDetail() {
       origin={<>
         {/* A pending-identity wine has no producer yet: say so (see below). */}
         {displayProducer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
-        {[wine?.region?.name, wine?.country?.name].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
+        {[taxonomyName(wine?.region, taxonomyNames), taxonomyName(wine?.country, taxonomyNames)].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
       </>}
       kind={t('bottleDetail.kind', 'Bottle')}
       wine={wine}
@@ -765,7 +776,7 @@ function BottleDetail() {
                   required of them — promotion is automatic — so this is a
                   statement, not a prompt. */}
               {displayProducer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
-              {wine?.country?.name && <span className="bd-country">{displayProducer ? '\u00a0· ' : '\u00a0— '}{wine.country.name}</span>}
+              {wine?.country?.name && <span className="bd-country">{displayProducer ? '\u00a0· ' : '\u00a0— '}{taxonomyName(wine.country, taxonomyNames)}</span>}
             </p>
             {(wine?.type || wine?.nonWine) && (
               <span className={`wine-type-pill ${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>
@@ -784,7 +795,7 @@ function BottleDetail() {
 
       {/* ── Consumption details (history bottles only) ── */}
       {isConsumed && (
-        <ConsumedDetails bottle={bottle} canEdit={canEditConsumed} onUpdate={takeBottle} onReviewSaved={() => setReviewsVersion((v) => v + 1)} />
+        <ConsumedDetails bottle={bottle} canEdit={canEditConsumed} onUpdate={takeBottle} onReviewSaved={() => setReviewsVersion((v) => v + 1)} onMovedToOther={markWineOther} />
       )}
 
       {/* Undo an accidental removal — only within the 2-day restore window */}
@@ -816,6 +827,7 @@ function BottleDetail() {
           onSaved={handleBottleUpdated}
           onCancel={() => setEditing(false)}
           onImageUploaded={(url) => setPendingImage(url)}
+          onMovedToOther={markWineOther}
         />
       ) : (
         <ViewDetails

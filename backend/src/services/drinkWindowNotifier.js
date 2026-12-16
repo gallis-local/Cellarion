@@ -20,6 +20,7 @@ const { classifyMaturity, classifyPersonalWindow, buildProfileMap, resolveWindow
 const { shouldNotifyOpenBottle, openBottleDaysLeft } = require('../utils/openBottleUtils');
 const { createNotification } = require('./notifications');
 const { sendDrinkWindowDigest, EMAIL_VERIFICATION_ENABLED } = require('./mailgun');
+const { tFor, localeFor } = require('../utils/serverI18n');
 
 /**
  * Whether this user gets drink-window emails at all (the weekly cap is in
@@ -65,7 +66,7 @@ async function runDrinkWindowCheck() {
       { 'preferences.notifications.drinkWindow.enabled': { $ne: false } },
       { 'preferences.notifications.drinkWindow': { $ne: false } }
     ]
-  }).select('_id email username displayName preferences.notifications emailVerified emailOptOutAt createdAt drinkWindowEmailedAt').lean();
+  }).select('_id email username displayName preferences.notifications preferences.language emailVerified emailOptOutAt createdAt drinkWindowEmailedAt').lean();
 
   let totalNotified = 0;
   let failedUsers = 0;
@@ -286,7 +287,9 @@ async function processUser(user, isFirstRun) {
   // drinkWindow.push preference. Without it, createNotification falls back to
   // the permissive "any push toggle on" path and pushes even when the user
   // turned drinkWindow.push off.
-  const notifications = planNotifications(uniqueAlerts);
+  // Written in the member's own language: the bell, push, the API and MCP
+  // all show this stored text.
+  const notifications = planNotifications(uniqueAlerts, tFor(user.preferences?.language));
   for (const { type, title, message, link } of notifications) {
     await createNotification(user._id, type, title, message, link, 'drinkWindow');
   }
@@ -314,9 +317,10 @@ const GROUP_MATURITY_FILTER = { peak: 'peak', ending: 'peak', declining: 'late,d
  * status share one, linking the cellar filtered to that status.
  *
  * @param {Array<{cellarId, wdId, name, vintage, status}>} alerts
+ * @param {Function} t  serverI18n tFor() of the recipient's language
  * @returns {Array<{type, title, message, link}>}
  */
-function planNotifications(alerts) {
+function planNotifications(alerts, t = tFor('en')) {
   const groups = new Map();
   for (const alert of alerts) {
     const key = `${alert.cellarId}:${alert.status}`;
@@ -338,7 +342,7 @@ function planNotifications(alerts) {
     if (list.length >= GROUP_FROM) {
       const [first] = list;
       out.push({
-        ...buildGroupNotification(first, list.length),
+        ...buildGroupNotification(first, list.length, t),
         link: `/cellars/${first.cellarId}?maturity=${GROUP_MATURITY_FILTER[first.status] || GROUP_MATURITY_FILTER.declining}`,
       });
       continue;
@@ -347,7 +351,7 @@ function planNotifications(alerts) {
       if (announced.has(wineKey(alert))) continue;
       announced.add(wineKey(alert));
       out.push({
-        ...buildNotification(alert),
+        ...buildNotification(alert, t),
         // The vintage page of the cellar: its drink window, its bottles and Drink.
         // Not a ?search= link on the cellar list: that matches other wines of the
         // same name and other vintages, and does nothing when the cellar is open.
@@ -374,21 +378,22 @@ async function processOpenBottles(user) {
   if (bottles.length === 0) return 0;
 
   const now = new Date();
+  const t = tFor(user.preferences?.language);
   let count = 0;
   for (const bottle of bottles) {
     if (!shouldNotifyOpenBottle(bottle, now)) continue;
 
-    const wineName = bottle.wineDefinition?.name || 'Unknown wine';
+    const wineName = bottle.wineDefinition?.name || t('notifications.wineFallback.unknown');
     const wine = bottle.vintage && bottle.vintage !== 'NV' ? `${wineName} ${bottle.vintage}` : wineName;
     const daysLeft = openBottleDaysLeft(bottle, now);
     const message = daysLeft <= 0
-      ? `${wine} was opened and its freshness window has passed — drink it now if at all.`
-      : `${wine} is open and its freshness window ends today — finish it while it's still good.`;
+      ? t('notifications.openBottle.messagePassed', { wine })
+      : t('notifications.openBottle.messageEndsToday', { wine });
 
     await createNotification(
       user._id,
       'open_bottle_expiring',
-      'Open bottle — drink it now',
+      t('notifications.openBottle.title'),
       message,
       `/cellars/${bottle.cellar}/bottles/${bottle._id}`,
       'drinkWindow'
@@ -423,19 +428,21 @@ async function processReservations(user) {
   if (bottles.length === 0) return 0;
 
   const now = new Date();
+  const t = tFor(user.preferences?.language);
   let count = 0;
   for (const bottle of bottles) {
-    const wineName = bottle.wineDefinition?.name || 'Unknown wine';
+    const wineName = bottle.wineDefinition?.name || t('notifications.wineFallback.unknown');
     const wine = bottle.vintage && bottle.vintage !== 'NV' ? `${wineName} ${bottle.vintage}` : wineName;
     const who = (bottle.reservedFor || '').trim();
+    const year = bottle.reservedUntil;
     const message = who
-      ? `${wine} was reserved for ${who} until ${bottle.reservedUntil} — that year is here. Time to enjoy it (or update the reservation).`
-      : `${wine} was reserved until ${bottle.reservedUntil} — that year is here. Time to enjoy it (or update the reservation).`;
+      ? t('notifications.reservation.messageFor', { wine, who, year })
+      : t('notifications.reservation.message', { wine, year });
 
     await createNotification(
       user._id,
       'reservation_due',
-      'Reserved bottle — the year has arrived',
+      t('notifications.reservation.title'),
       message,
       `/cellars/${bottle.cellar}/bottles/${bottle._id}`,
       'drinkWindow'
@@ -448,6 +455,10 @@ async function processReservations(user) {
   }
   return count;
 }
+
+// The one-order reminder. Its month follows the language this key comes out
+// in (localeFor), which is English where the key is not translated.
+const ARRIVAL_SINGLE = 'notifications.arrival.single.message';
 
 /**
  * Once the month a bottle on order was expected has passed, ask whether it
@@ -487,18 +498,22 @@ async function processArrivals(user) {
     byCellar.get(key).push(b);
   }
 
+  const t = tFor(user.preferences?.language);
   let count = 0;
   for (const [cellarId, list] of byCellar) {
     const first = list[0];
-    const wineName = first.wineDefinition?.name || 'A wine';
+    const wineName = first.wineDefinition?.name || t('notifications.wineFallback.someWine');
     const wine = first.vintage && first.vintage !== 'NV' ? `${wineName} ${first.vintage}` : wineName;
-    const message = list.length === 1
-      ? `${wine} was expected in ${formatArrivalMonth(first.expectedArrival)}. Has it arrived? Mark it as arrived, or update the expected month.`
-      : `${list.length} bottles on order were expected by now, including ${wine}. Have they arrived? Mark them as arrived, or update the expected month.`;
+    const single = list.length === 1;
+    const message = single
+      ? t(ARRIVAL_SINGLE, {
+        wine, month: formatArrivalMonth(first.expectedArrival, localeFor(user.preferences?.language, ARRIVAL_SINGLE)),
+      })
+      : t('notifications.arrival.several.message', { wine, count: list.length });
     await createNotification(
       user._id,
       'order_arrival_due',
-      list.length === 1 ? 'Has your order arrived?' : 'Have your orders arrived?',
+      t(single ? 'notifications.arrival.single.title' : 'notifications.arrival.several.title'),
       message,
       `/cellars/${cellarId}/on-order`,
       'drinkWindow'
@@ -512,31 +527,23 @@ async function processArrivals(user) {
   return count;
 }
 
-function buildNotification(alert) {
+// The notification type and the server.json key of each status.
+const STATUS_TEXT = {
+  peak: { type: 'drink_window_peak', key: 'peak' },
+  ending: { type: 'drink_window_ending', key: 'ending' },
+  declining: { type: 'drink_window_past', key: 'past' },
+};
+const statusText = (status) => STATUS_TEXT[status] || STATUS_TEXT.declining;
+
+function buildNotification(alert, t = tFor('en')) {
   const { name, vintage, status } = alert;
   const wine = `${name} ${vintage}`;
-
-  switch (status) {
-    case 'peak':
-      return {
-        type: 'drink_window_peak',
-        title: 'At peak maturity',
-        message: `${wine} has entered its peak drinking window — time to enjoy it!`
-      };
-    case 'ending':
-      return {
-        type: 'drink_window_ending',
-        title: 'Peak ending soon',
-        message: `${wine} is nearing the end of its peak window — don't miss it!`
-      };
-    case 'declining':
-    default:
-      return {
-        type: 'drink_window_past',
-        title: 'Past its window',
-        message: `${wine} has passed its drinking window — drink soon if at all.`
-      };
-  }
+  const { type, key } = statusText(status);
+  return {
+    type,
+    title: t(`notifications.drinkWindow.${key}.title`),
+    message: t(`notifications.drinkWindow.${key}.message`, { wine }),
+  };
 }
 
 /**
@@ -544,30 +551,14 @@ function buildNotification(alert) {
  * in one run, naming the first. It says where the wines ARE, not that they
  * "entered" a window: after an import most of them were there already.
  */
-function buildGroupNotification(alert, count) {
+function buildGroupNotification(alert, count, t = tFor('en')) {
   const wine = alert.vintage && alert.vintage !== 'NV' ? `${alert.name} ${alert.vintage}` : alert.name;
-  const others = count - 1;
-  switch (alert.status) {
-    case 'peak':
-      return {
-        type: 'drink_window_peak',
-        title: `${count} wines at peak maturity`,
-        message: `${wine} and ${others} other wines in your cellar are in their peak drinking window — time to enjoy them!`
-      };
-    case 'ending':
-      return {
-        type: 'drink_window_ending',
-        title: `${count} wines with their peak ending soon`,
-        message: `${wine} and ${others} other wines in your cellar are nearing the end of their peak window — don't miss them!`
-      };
-    case 'declining':
-    default:
-      return {
-        type: 'drink_window_past',
-        title: `${count} wines past their window`,
-        message: `${wine} and ${others} other wines in your cellar have passed their drinking window — drink them soon if at all.`
-      };
-  }
+  const { type, key } = statusText(alert.status);
+  return {
+    type,
+    title: t(`notifications.drinkWindow.${key}Group.title`, { count }),
+    message: t(`notifications.drinkWindow.${key}Group.message`, { wine, count: count - 1 }),
+  };
 }
 
 const EMAIL_GAP_MS = 7 * 24 * 60 * 60 * 1000;

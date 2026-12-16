@@ -9,6 +9,10 @@ import IntegerField from '../components/IntegerField';
 import './WineListEditor.css';
 import { formatVintage } from '../utils/vintage';
 import { formatNumber } from '../utils/appLocale';
+import Icon from '../components/Icon';
+import { Wine } from 'lucide-react';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -56,6 +60,7 @@ const buildPayload = (wineList) => ({
 
 function WineListEditor() {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const { id: cellarId, listId } = useParams();
   const { apiFetch } = useAuth();
 
@@ -813,7 +818,7 @@ function WineListEditor() {
                         {item.stock === 0 ? t('wineLists.outOfStock') : `× ${item.stock}`}
                       </span>
                       <span className="text-muted-sm">
-                        {[wine.producer, wine.region?.name, wine.country?.name].filter(Boolean).join(' — ')}
+                        {[wine.producer, taxonomyName(wine.region, taxonomyNames), taxonomyName(wine.country, taxonomyNames)].filter(Boolean).join(' — ')}
                       </span>
                     </span>
                   </label>
@@ -834,7 +839,7 @@ function WineListEditor() {
                           checked={entry.byGlass || false}
                           onChange={() => toggleByGlass(key)}
                         />
-                        <span aria-hidden="true">🍷</span> {t('wineLists.glassToggle')}
+                        <Icon icon={Wine} size="sm" /> {t('wineLists.glassToggle')}
                       </label>
                       {entry.byGlass && (
                         <input

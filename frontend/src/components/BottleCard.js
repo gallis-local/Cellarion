@@ -7,10 +7,14 @@ import AuthImage from './AuthImage';
 import { glassesLeft, daysLeft, freshnessStatus } from '../utils/openBottle';
 import { isReserved, reservationSummary } from '../utils/reservation';
 import BottlePlaceholder from './BottlePlaceholder';
+import Icon from './Icon';
+import { Bookmark, Check, MapPin, Wine } from 'lucide-react';
 import './BottleCard.css';
 import { formatVintage } from '../utils/vintage';
 import { DOT } from '../utils/dot';
 import { wallWords } from '../utils/slotLabel';
+import useTaxonomyNames from '../hooks/useTaxonomyNames';
+import { taxonomyName } from '../utils/taxonomyName';
 
 const MATURITY_LABELS = {
   'not-ready': { key: 'maturity.notReady', cls: 'maturity-badge--not-ready' },
@@ -26,6 +30,7 @@ const MATURITY_LABELS = {
  */
 function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onClick, showCellarBadge = false, compact = false, rackKnown = false, showNotes = false, selectable = false, selected = false, onToggleSelect, onLongPress, onDrinkOne, onExpand, actionsInline = false, details = '', linkState }) {
   const { t } = useTranslation();
+  const taxonomyNames = useTaxonomyNames();
   const navigate = useNavigate();
   const { user } = useAuth();
   const isGroup = groupCount > 1;
@@ -73,7 +78,14 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
   // remembered by address, so a new photo is tried again.
   const [failedSrc, setFailedSrc] = useState(null);
   const photoSrc = ownImage || registryImage || bottle.otherVintageImageUrl;
-  const imgSrc = photoSrc && photoSrc !== failedSrc ? photoSrc : null;
+  // The label view (Settings → Bottle pictures): the label cut from the same
+  // picture, where one was found (BottleImage.label, sent as imageLabels);
+  // otherwise, or when the crop fails to load, the picture itself.
+  const [failedLabel, setFailedLabel] = useState(null);
+  const labelSrc = user?.preferences?.cardImage === 'label' && photoSrc ? (bottle.imageLabels?.[photoSrc] || null) : null;
+  const showLabel = !!labelSrc && labelSrc !== failedLabel;
+  const imgSrc = showLabel ? labelSrc : (photoSrc && photoSrc !== failedSrc ? photoSrc : null);
+  const onImgError = () => (showLabel ? setFailedLabel(labelSrc) : setFailedSrc(photoSrc));
   const credit = ownImage || !registryImage
     ? null
     : (bottle.vintageImageUrl ? bottle.vintageImageCredit : bottle.wineDefinition?.imageCredit);
@@ -104,7 +116,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
   };
   const selectBox = selectable ? (
     <span className={`bottle-select-box${selected ? ' bottle-select-box--on' : ''}`} aria-hidden="true">
-      {selected ? '✓' : ''}
+      {selected && <Icon icon={Check} size="sm" />}
     </span>
   ) : null;
   const selectClasses = selectable ? ` is-selectable${selected ? ' is-selected' : ''}` : '';
@@ -226,10 +238,10 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
               <AuthImage
                 src={imgSrc}
                 alt={displayName}
-                className="bottle-grid-image"
+                className={`bottle-grid-image${showLabel ? ' bottle-image--label' : ''}`}
                 thumb
                 loading="lazy"
-                onError={() => setFailedSrc(photoSrc)}
+                onError={onImgError}
               />
               {credit && <span className="img-credit-tooltip">{credit}</span>}
             </>
@@ -245,7 +257,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
           <div className="bottle-grid-meta dot-list">
             {bottle.vintage && <span className="bottle-vintage">{formatVintage(bottle.vintage, t)}</span>}
             {bottle.wineDefinition?.region?.name && (
-              <span className="bottle-grid-region">{bottle.wineDefinition.region.name}</span>
+              <span className="bottle-grid-region">{taxonomyName(bottle.wineDefinition.region, taxonomyNames)}</span>
             )}
           </div>
           {details && <div className="bottle-details">{details}</div>}
@@ -263,7 +275,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
             )}
             {bottle.openedAt && bottle.status === 'active' && (
               <span className={`open-bottle-badge open-bottle-badge--${freshnessStatus(bottle) || 'ok'}`}>
-                🍷 {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', {
+                <Icon icon={Wine} size={12} /> {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', {
                   glasses: glassesLeft(bottle),
                   days: Math.max(0, daysLeft(bottle) ?? 0),
                 })}
@@ -271,7 +283,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
             )}
             {reserved && (
               <span className="reserved-badge" title={reservationSummary(bottle, t)}>
-                <span aria-hidden="true">🔖</span> {bottle.reservedUntil != null
+                <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
                   ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
                   : t('bottleCard.reserved')}
               </span>
@@ -301,7 +313,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
                 className="rack-badge"
                 onClick={e => e.stopPropagation()}
               >
-                <span aria-hidden="true">📍</span>{rackBadgeText}
+                <Icon icon={MapPin} size={12} />{rackBadgeText}
               </Link>
             )}
           </div>
@@ -329,10 +341,10 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
           <AuthImage
             src={imgSrc}
             alt={displayName}
-            className="bottle-wine-image"
+            className={`bottle-wine-image${showLabel ? ' bottle-image--label' : ''}`}
             thumb
             loading="lazy"
-            onError={() => setFailedSrc(photoSrc)}
+            onError={onImgError}
           />
           {credit && <span className="img-credit-tooltip">{credit}</span>}
         </div>
@@ -372,7 +384,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
           )}
           {reserved && (
             <span className="reserved-badge" title={reservationSummary(bottle, t)}>
-              <span aria-hidden="true">🔖</span> {bottle.reservedUntil != null
+              <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
                 ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
                 : t('bottleCard.reserved')}
             </span>
@@ -402,7 +414,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
               className="rack-badge"
               onClick={e => e.stopPropagation()}
             >
-              <span aria-hidden="true">📍</span>{rackBadgeText}
+              <Icon icon={MapPin} size={12} />{rackBadgeText}
             </Link>
           )}
         </div>

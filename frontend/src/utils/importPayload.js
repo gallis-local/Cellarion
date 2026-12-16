@@ -27,6 +27,19 @@ export function buildImportItem(r, selection) {
     bottleSize: r.item.bottleSize,
     purchaseDate: r.item.purchaseDate,
     purchaseLocation: r.item.purchaseLocation,
+    // The shop's link, what the bottle is kept for and who it is set aside
+    // for, as a Cellarion export carries them (the server keeps only an
+    // http(s) link and a valid year: backend services/importedBottleFields).
+    purchaseUrl: r.item.purchaseUrl,
+    occasion: r.item.occasion,
+    reservedFor: r.item.reservedFor,
+    reservedUntil: r.item.reservedUntil,
+    // The retail barcode and the opened (Coravin / preservation) state a
+    // Cellarion export carries (backend services/importedBottleFields).
+    barcode: r.item.barcode,
+    openedAt: r.item.openedAt,
+    preservationMethod: r.item.preservationMethod,
+    pours: r.item.pours,
     location: r.item.location,
     notes: r.item.notes,
     rating: r.item.rating,
@@ -46,6 +59,9 @@ export function buildImportItem(r, selection) {
     // than guessing 'red' (importFields mapWineType): a forwarded value is
     // stored, and a stored guess becomes a fact.
     type: r.item.type,
+    // The colour of a sparkling, dessert or fortified wine (a sparkling rosé),
+    // where the file states one (a Cellarion export does).
+    colour: r.item.colour,
     // CellarTracker tracks spirits beside wine (Category "Distilled", Type
     // "Spirits"). Passed through so the row can be flagged rather than
     // silently filed as a fortified wine.
